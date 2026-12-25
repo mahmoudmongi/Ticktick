@@ -1,26 +1,36 @@
 import { useMemo, useRef, useState } from 'react';
-import { ArrowDownUp, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowDownUp, CheckSquare, Layers, Sparkles, Trash2, X } from 'lucide-react';
 import { useStore, useT } from '../store';
-import type { Settings, View } from '../types';
+import type { Priority, Settings, View } from '../types';
 import { groupTasks, live, selectViewTasks } from '../lib/select';
-import { cn } from '../lib/utils';
+import { cn, PRIORITY_META } from '../lib/utils';
 import { TaskRow } from './TaskRow';
 import { todayKey } from '../lib/date';
 
 const SORTS: Settings['sort'][] = ['manual', 'due', 'priority', 'created'];
+const GROUPS: Settings['group'][] = ['none', 'due', 'priority', 'project'];
+const PRIORITIES: Priority[] = [3, 2, 1, 0];
 
 export const TaskListView = ({ view, query }: { view: View; query: string }) => {
   const t = useT();
   const tasks = useStore((s) => s.tasks);
   const projects = useStore((s) => s.projects);
   const sort = useStore((s) => s.settings.sort);
+  const group = useStore((s) => s.settings.group ?? 'none');
   const updateSettings = useStore((s) => s.updateSettings);
   const selectTask = useStore((s) => s.selectTask);
   const reorderTasks = useStore((s) => s.reorderTasks);
   const clearCompleted = useStore((s) => s.clearCompleted);
   const emptyTrash = useStore((s) => s.emptyTrash);
+  const bulkComplete = useStore((s) => s.bulkComplete);
+  const bulkDelete = useStore((s) => s.bulkDelete);
+  const bulkUpdate = useStore((s) => s.bulkUpdate);
+  const toast = useStore((s) => s.toast);
   const dragId = useRef<string | null>(null);
+  const anchor = useRef<number | null>(null);
   const [dragOver, setDragOver] = useState<string | null>(null);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const filtered = useMemo(() => {
     const base = selectViewTasks(tasks, view);
@@ -29,10 +39,15 @@ export const TaskListView = ({ view, query }: { view: View; query: string }) => 
     return base.filter((task) => task.title.toLowerCase().includes(q) || task.notes.toLowerCase().includes(q));
   }, [tasks, view, query]);
 
-  const groups = useMemo(() => groupTasks(filtered, view, useStore.getState().settings.lang, sort), [filtered, view, sort]);
+  const groups = useMemo(
+    () => groupTasks(filtered, view, useStore.getState().settings.lang, sort, group),
+    [filtered, view, sort, group],
+  );
+  const flat = useMemo(() => groups.flatMap((g) => g.tasks), [groups]);
   const aliveProjects = live(projects);
   const projectMap = useMemo(() => new Map(aliveProjects.map((p) => [p.id, p])), [aliveProjects]);
-  const showProject = view.type === 'tag' || (view.type === 'smart' && (view.id === 'all' || view.id === 'today' || view.id === 'next7'));
+  const showProject =
+    view.type === 'tag' || (view.type === 'smart' && (view.id === 'all' || view.id === 'today' || view.id === 'next7'));
 
   const isCompleted = view.type === 'smart' && view.id === 'completed';
   const isTrash = view.type === 'smart' && view.id === 'trash';
@@ -40,9 +55,41 @@ export const TaskListView = ({ view, query }: { view: View; query: string }) => 
   const stats = useMemo(() => {
     if (!(view.type === 'smart' && view.id === 'today')) return null;
     const todays = live(tasks).filter((task) => task.due === todayKey());
-    const done = todays.filter((task) => task.completed).length;
-    return { total: todays.length, done };
+    return { total: todays.length, done: todays.filter((task) => task.completed).length };
   }, [tasks, view]);
+
+  const ids = useMemo(() => [...selected], [selected]);
+
+  const exitSelect = () => {
+    setSelectMode(false);
+    setSelected(new Set());
+    anchor.current = null;
+  };
+
+  const toggle = (id: string, index: number, shift: boolean) => {
+    setSelected((cur) => {
+      const next = new Set(cur);
+      if (shift && anchor.current != null) {
+        const [from, to] = [Math.min(anchor.current, index), Math.max(anchor.current, index)];
+        for (const task of flat.slice(from, to + 1)) next.add(task.id);
+        return next;
+      }
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      anchor.current = index;
+      return next;
+    });
+  };
+
+  const bulkDeleteSelected = () => {
+    bulkDelete(ids);
+    toast(t('bulkDeleted', { n: ids.length }), {
+      actionLabel: t('undo'),
+      onAction: () => bulkUpdate(ids, { deletedAt: null }),
+      tone: 'danger',
+    });
+    exitSelect();
+  };
 
   return (
     <div className="task-list-wrap">
@@ -88,6 +135,35 @@ export const TaskListView = ({ view, query }: { view: View; query: string }) => 
               </option>
             ))}
           </select>
+          <Layers size={13} />
+          <select
+            value={group}
+            onChange={(e) => updateSettings({ group: e.target.value as Settings['group'] })}
+            aria-label={t('groupBy')}
+          >
+            {GROUPS.map((g) => (
+              <option key={g} value={g}>
+                {t(
+                  g === 'none'
+                    ? 'groupNone'
+                    : g === 'due'
+                      ? 'groupDue'
+                      : g === 'priority'
+                        ? 'groupPriority'
+                        : 'groupProject',
+                )}
+              </option>
+            ))}
+          </select>
+          <button
+            className={cn('icon-btn', selectMode && 'is-active')}
+            onClick={() => (selectMode ? exitSelect() : setSelectMode(true))}
+            title={t('selectMode')}
+            aria-label={t('selectMode')}
+            type="button"
+          >
+            <CheckSquare size={15} />
+          </button>
         </div>
       )}
 
@@ -101,19 +177,19 @@ export const TaskListView = ({ view, query }: { view: View; query: string }) => 
         </div>
       )}
 
-      {groups.map((group) => (
-        <section key={group.id} className="group">
-          {group.label && (
+      {groups.map((grp) => (
+        <section key={grp.id} className="group">
+          {grp.label && (
             <header className="group-head">
-              <span className={cn('group-label', group.tone === 'danger' && 'danger', group.tone === 'muted' && 'muted')}>
-                {group.label}
+              <span className={cn('group-label', grp.tone === 'danger' && 'danger', grp.tone === 'muted' && 'muted')}>
+                {grp.label}
               </span>
-              <span className="group-count">{group.tasks.length}</span>
+              <span className="group-count">{grp.tasks.length}</span>
               <span className="group-line" />
             </header>
           )}
           <div className="rows">
-            {group.tasks.map((task, i) => (
+            {grp.tasks.map((task, i) => (
               <div
                 key={task.id}
                 className={cn('drop-wrap', dragOver === task.id && 'is-over')}
@@ -141,6 +217,9 @@ export const TaskListView = ({ view, query }: { view: View; query: string }) => 
                   showProject={showProject}
                   index={i}
                   trashMode={isTrash}
+                  selectMode={selectMode}
+                  selected={selected.has(task.id)}
+                  onSelect={(shift) => toggle(task.id, flat.indexOf(task), shift)}
                   onOpen={() => selectTask(task.id)}
                   onDragStart={() => {
                     dragId.current = task.id;
@@ -151,6 +230,84 @@ export const TaskListView = ({ view, query }: { view: View; query: string }) => 
           </div>
         </section>
       ))}
+
+      {selectMode && (
+        <div className="bulk-bar">
+          <span className="bulk-count">{t('nSelected', { n: selected.size })}</span>
+          <div className="bulk-actions">
+            <button
+              className="btn btn-ghost sm"
+              disabled={!selected.size}
+              onClick={() => {
+                bulkComplete(ids, true);
+                exitSelect();
+              }}
+              type="button"
+            >
+              {t('bulkComplete')}
+            </button>
+            <button
+              className="btn btn-ghost sm"
+              disabled={!selected.size}
+              onClick={() => {
+                bulkComplete(ids, false);
+                exitSelect();
+              }}
+              type="button"
+            >
+              {t('bulkUncomplete')}
+            </button>
+            {PRIORITIES.map((p) => (
+              <button
+                key={p}
+                className="icon-btn"
+                disabled={!selected.size}
+                title={t(p === 3 ? 'priorityHigh' : p === 2 ? 'priorityMedium' : p === 1 ? 'priorityLow' : 'priorityNone')}
+                onClick={() => {
+                  bulkUpdate(ids, { priority: p });
+                  toast(t('bulkPriorityToast'), { tone: 'success' });
+                  exitSelect();
+                }}
+                type="button"
+              >
+                <span className="priority-dot" style={{ background: PRIORITY_META[p].color }} />
+              </button>
+            ))}
+            <select
+              className="bulk-move"
+              value=""
+              disabled={!selected.size}
+              onChange={(e) => {
+                if (!e.target.value) return;
+                bulkUpdate(ids, { projectId: e.target.value });
+                toast(t('bulkMovedToast'), { tone: 'success' });
+                exitSelect();
+              }}
+              aria-label={t('bulkMove')}
+            >
+              <option value="">{t('bulkMove')}</option>
+              {aliveProjects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+            <button className="btn btn-ghost sm danger" disabled={!selected.size} onClick={bulkDeleteSelected} type="button">
+              <Trash2 size={14} /> {t('delete')}
+            </button>
+            <button
+              className="btn btn-ghost sm"
+              onClick={() => setSelected(new Set(flat.map((x) => x.id)))}
+              type="button"
+            >
+              {t('selectAll')}
+            </button>
+            <button className="icon-btn" onClick={exitSelect} aria-label={t('cancel')} type="button">
+              <X size={15} />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

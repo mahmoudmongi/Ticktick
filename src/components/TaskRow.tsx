@@ -15,9 +15,24 @@ interface Props {
   onDragStart?: (e: DragEvent<HTMLDivElement>) => void;
   onDrop?: (e: DragEvent<HTMLDivElement>) => void;
   trashMode?: boolean;
+  selectMode?: boolean;
+  selected?: boolean;
+  onSelect?: (shift: boolean) => void;
 }
 
-export const TaskRow = ({ task, project, showProject, index = 0, onOpen, onDragStart, onDrop, trashMode }: Props) => {
+export const TaskRow = ({
+  task,
+  project,
+  showProject,
+  index = 0,
+  onOpen,
+  onDragStart,
+  onDrop,
+  trashMode,
+  selectMode,
+  selected,
+  onSelect,
+}: Props) => {
   const t = useT();
   const lang = useStore((s) => s.settings.lang);
   const toggleTask = useStore((s) => s.toggleTask);
@@ -42,9 +57,16 @@ export const TaskRow = ({ task, project, showProject, index = 0, onOpen, onDragS
 
   return (
     <div
-      className={cn('task-row', task.completed && 'is-done', overdue && 'is-overdue', trashMode && 'is-trash')}
+      className={cn(
+        'task-row',
+        task.completed && 'is-done',
+        overdue && 'is-overdue',
+        trashMode && 'is-trash',
+        selectMode && 'is-selectable',
+        selected && 'is-selected',
+      )}
       style={{ animationDelay: `${Math.min(index, 14) * 22}ms` }}
-      onClick={onOpen}
+      onClick={(e) => (selectMode && onSelect ? onSelect(e.shiftKey) : onOpen())}
       draggable={!!onDragStart}
       onDragStart={onDragStart}
       onDragOver={(e) => onDrop && e.preventDefault()}
@@ -58,18 +80,24 @@ export const TaskRow = ({ task, project, showProject, index = 0, onOpen, onDragS
         }
       }}
     >
-      <button
-        className="check"
-        style={{ ['--check-color' as string]: meta.color }}
-        onClick={(e) => {
-          e.stopPropagation();
-          if (!trashMode) toggleTask(task.id);
-        }}
-        aria-label={task.completed ? t('markIncomplete') : t('markComplete')}
-        type="button"
-      >
-        <Check size={12} strokeWidth={3.2} />
-      </button>
+      {selectMode ? (
+        <span className={cn('select-box', selected && 'is-on')} aria-hidden>
+          {selected && <Check size={12} strokeWidth={3.2} />}
+        </span>
+      ) : (
+        <button
+          className="check"
+          style={{ ['--check-color' as string]: meta.color }}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (!trashMode) toggleTask(task.id);
+          }}
+          aria-label={task.completed ? t('markIncomplete') : t('markComplete')}
+          type="button"
+        >
+          <Check size={12} strokeWidth={3.2} />
+        </button>
+      )}
 
       <div className="task-body">
         <div className="task-line">

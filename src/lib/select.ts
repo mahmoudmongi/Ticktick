@@ -1,6 +1,6 @@
 import type { Habit, Settings, Task, View } from '../types';
-import { addDays, fromKey, relativeDay, startOfWeek, todayKey } from './date';
-import { INBOX } from '../store';
+import { addDays, fromKey, relativeDay, startOfWeek, todayKey } from './date.ts';
+import { INBOX } from './constants.ts';
 
 export type Group = { id: string; label: string; tone?: 'danger' | 'muted'; tasks: Task[] };
 
@@ -43,7 +43,13 @@ export const selectViewTasks = (tasks: Task[], view: View): Task[] => {
   }
 };
 
-export const groupTasks = (tasks: Task[], view: View, lang: 'ar' | 'en', sort: Settings['sort']): Group[] => {
+export const groupTasks = (
+  tasks: Task[],
+  view: View,
+  lang: 'ar' | 'en',
+  sort: Settings['sort'],
+  group: Settings['group'] = 'none',
+): Group[] => {
   const cmp = compareTasks(sort);
   const byId = (id: string, label: string, tone?: Group['tone']): Group => ({ id, label, tone, tasks: [] });
   const groups: Group[] = [];
@@ -65,6 +71,41 @@ export const groupTasks = (tasks: Task[], view: View, lang: 'ar' | 'en', sort: S
 
   if (view.type === 'smart' && (view.id === 'inbox' || view.id === 'all' || view.id === 'today' || view.id === 'next7') ||
       view.type === 'project' || view.type === 'tag') {
+    if (group === 'priority') {
+      const labels = lang === 'ar'
+        ? ['بلا أولوية', 'منخفضة', 'متوسطة', 'عالية']
+        : ['No priority', 'Low', 'Medium', 'High'];
+      return [3, 2, 1, 0]
+        .map((p) => ({ id: `p${p}`, label: labels[p], tone: p === 3 ? ('danger' as const) : undefined, tasks: tasks.filter((x) => x.priority === p).sort(cmp) }))
+        .filter((g) => g.tasks.length > 0);
+    }
+    if (group === 'project') {
+      const map = new Map<string, Task[]>();
+      for (const task of tasks) map.set(task.projectId, [...(map.get(task.projectId) ?? []), task]);
+      return [...map.entries()]
+        .map(([id, items]) => ({ id, label: id === 'inbox' ? (lang === 'ar' ? 'الوارد' : 'Inbox') : id, tasks: items.sort(cmp) }))
+        .sort((a, b) => b.tasks.length - a.tasks.length);
+    }
+    if (group === 'due') {
+      const t0 = todayKey();
+      const buckets: Group[] = [
+        byId('overdue', lang === 'ar' ? 'متأخرة' : 'Overdue', 'danger'),
+        byId('today', lang === 'ar' ? 'اليوم' : 'Today'),
+        byId('week', lang === 'ar' ? 'هذا الأسبوع' : 'This week'),
+        byId('later', lang === 'ar' ? 'لاحقًا' : 'Later'),
+        byId('none', lang === 'ar' ? 'بلا تاريخ' : 'No date', 'muted'),
+      ];
+      for (const task of tasks) {
+        if (!task.due) buckets[4].tasks.push(task);
+        else if (task.due < t0) buckets[0].tasks.push(task);
+        else if (task.due === t0) buckets[1].tasks.push(task);
+        else if (task.due <= addDays(t0, 6)) buckets[2].tasks.push(task);
+        else buckets[3].tasks.push(task);
+      }
+      for (const g of buckets) g.tasks.sort(cmp);
+      return buckets.filter((g) => g.tasks.length > 0);
+    }
+
     const t = todayKey();
     const overdue = byId('overdue', lang === 'ar' ? 'متأخرة' : 'Overdue', 'danger');
     const today = byId('today', lang === 'ar' ? 'اليوم' : 'Today');

@@ -73,6 +73,7 @@ export interface Settings {
   rounds: number;
   sound: boolean;
   sort: 'manual' | 'due' | 'priority' | 'created';
+  group: 'none' | 'priority' | 'project' | 'due';
 }
 
 export type SmartId =

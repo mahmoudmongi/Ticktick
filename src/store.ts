@@ -6,7 +6,8 @@ import { tr, type Key } from './i18n';
 import { mergeSnapshot } from './lib/merge';
 import { uid } from './lib/utils';
 
-export const INBOX = 'inbox';
+export { INBOX } from './lib/constants';
+import { INBOX } from './lib/constants';
 
 const now = () => Date.now();
 
@@ -20,6 +21,7 @@ const defaultSettings: Settings = {
   rounds: 4,
   sound: true,
   sort: 'manual',
+  group: 'none',
 };
 
 const seedProjects: Project[] = [
@@ -181,6 +183,9 @@ interface State {
   restoreTask: (id: string) => void;
   destroyTask: (id: string) => void;
   moveTaskToProject: (id: string, projectId: string) => void;
+  bulkComplete: (ids: string[], done: boolean) => void;
+  bulkDelete: (ids: string[]) => void;
+  bulkUpdate: (ids: string[], patch: Partial<Task>) => void;
   reorderTasks: (sourceId: string, targetId: string, before: boolean) => void;
   clearCompleted: () => void;
   emptyTrash: () => void;
@@ -307,6 +312,52 @@ export const useStore = create<State>()(
         set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id), selectedTaskId: s.selectedTaskId === id ? null : s.selectedTaskId })),
 
       moveTaskToProject: (id, projectId) => get().updateTask(id, { projectId }),
+
+      bulkComplete: (ids, done) => {
+        const ts = now();
+        const idSet = new Set(ids);
+        const spawn: Task[] = [];
+        if (done) {
+          for (const task of get().tasks) {
+            if (!idSet.has(task.id) || task.completed || task.recurrence === 'none') continue;
+            spawn.push({
+              ...task,
+              id: uid(),
+              due: nextOccurrence(task),
+              completed: false,
+              completedAt: null,
+              createdAt: ts,
+              updatedAt: ts,
+              subtasks: task.subtasks.map((st) => ({ ...st, done: false })),
+            });
+          }
+        }
+        set((s) => ({
+          tasks: [
+            ...spawn,
+            ...s.tasks.map((t) =>
+              idSet.has(t.id) ? { ...t, completed: done, completedAt: done ? ts : null, updatedAt: ts } : t,
+            ),
+          ],
+        }));
+      },
+
+      bulkDelete: (ids) => {
+        const ts = now();
+        const idSet = new Set(ids);
+        set((s) => ({
+          tasks: s.tasks.map((t) => (idSet.has(t.id) ? { ...t, deletedAt: ts, updatedAt: ts } : t)),
+          selectedTaskId: s.selectedTaskId && idSet.has(s.selectedTaskId) ? null : s.selectedTaskId,
+        }));
+      },
+
+      bulkUpdate: (ids, patch) => {
+        const ts = now();
+        const idSet = new Set(ids);
+        set((s) => ({
+          tasks: s.tasks.map((t) => (idSet.has(t.id) ? { ...t, ...patch, updatedAt: ts } : t)),
+        }));
+      },
 
       reorderTasks: (sourceId, targetId, before) =>
         set((s) => {
