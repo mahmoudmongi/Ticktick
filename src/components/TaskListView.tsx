@@ -1,9 +1,10 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownUp, CheckSquare, Layers, Sparkles, Trash2, X } from 'lucide-react';
 import { useStore, useT } from '../store';
 import type { Priority, Settings, View } from '../types';
 import { groupTasks, live, selectViewTasks } from '../lib/select';
 import { applyFilter } from '../lib/filters';
+import { isTyping } from '../lib/utils';
 import { cn, PRIORITY_META } from '../lib/utils';
 import { TaskRow } from './TaskRow';
 import { addDays, todayKey } from '../lib/date';
@@ -21,6 +22,7 @@ export const TaskListView = ({ view, query }: { view: View; query: string }) => 
   const updateSettings = useStore((s) => s.updateSettings);
   const selectTask = useStore((s) => s.selectTask);
   const reorderTasks = useStore((s) => s.reorderTasks);
+  const toggleTask = useStore((s) => s.toggleTask);
   const clearCompleted = useStore((s) => s.clearCompleted);
   const emptyTrash = useStore((s) => s.emptyTrash);
   const bulkComplete = useStore((s) => s.bulkComplete);
@@ -48,6 +50,70 @@ export const TaskListView = ({ view, query }: { view: View; query: string }) => 
     [filtered, view, sort, group],
   );
   const flat = useMemo(() => groups.flatMap((g) => g.tasks), [groups]);
+  const [focusIdx, setFocusIdx] = useState(-1);
+  const focusId = focusIdx >= 0 ? flat[focusIdx]?.id : undefined;
+
+  useEffect(() => {
+    setFocusIdx((cur) => (cur >= flat.length ? flat.length - 1 : cur));
+  }, [flat.length]);
+
+  useEffect(() => {
+    if (!focusId) return;
+    document.querySelector<HTMLElement>(`[data-task-row="${focusId}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [focusId]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (useStore.getState().selectedTaskId || !flat.length) return;
+      const current = focusIdx >= 0 ? flat[focusIdx] : undefined;
+      const move = (delta: number) => {
+        e.preventDefault();
+        setFocusIdx((cur) => {
+          const next = cur < 0 ? (delta > 0 ? 0 : flat.length - 1) : cur + delta;
+          return Math.max(0, Math.min(flat.length - 1, next));
+        });
+      };
+      switch (e.key) {
+        case 'ArrowDown':
+        case 'j':
+          move(1);
+          break;
+        case 'ArrowUp':
+        case 'k':
+          move(-1);
+          break;
+        case 'Home':
+          e.preventDefault();
+          setFocusIdx(0);
+          break;
+        case 'End':
+          e.preventDefault();
+          setFocusIdx(flat.length - 1);
+          break;
+        case 'Enter':
+          if (current) {
+            e.preventDefault();
+            selectTask(current.id);
+          }
+          break;
+        case ' ':
+          if (current) {
+            e.preventDefault();
+            if (selectMode) toggle(current.id, focusIdx, e.shiftKey);
+            else toggleTask(current.id);
+          }
+          break;
+        case 'Escape':
+          setFocusIdx(-1);
+          break;
+        default:
+          break;
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [flat, focusIdx, selectMode, selectTask, toggleTask]);
   const aliveProjects = live(projects);
   const projectMap = useMemo(() => new Map(aliveProjects.map((p) => [p.id, p])), [aliveProjects]);
   const showProject =
@@ -198,7 +264,8 @@ export const TaskListView = ({ view, query }: { view: View; query: string }) => 
             {grp.tasks.map((task, i) => (
               <div
                 key={task.id}
-                className={cn('drop-wrap', dragOver === task.id && 'is-over')}
+                data-task-row={task.id}
+                className={cn('drop-wrap', dragOver === task.id && 'is-over', focusId === task.id && 'is-focused')}
                 onDragOver={(e) => {
                   if (dragId.current) {
                     e.preventDefault();

@@ -55,6 +55,7 @@ const seedTasks = (): Task[] => {
     repeatEvery: 1,
     repeatUnit: 'day',
     reminder: null,
+    reminders: [],
     estimate: 0,
     ...partial,
   });

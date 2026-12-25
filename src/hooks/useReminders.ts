@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useStore } from '../store';
 import { tr } from '../i18n';
 import { playChime } from '../lib/utils';
+import { taskReminders } from '../lib/reminders';
 
 export const useReminders = () => {
   const fired = useRef<Set<string>>(new Set());
@@ -11,9 +12,10 @@ export const useReminders = () => {
       const now = Date.now();
       const { tasks, settings, toast } = useStore.getState();
       for (const task of tasks) {
-        if (task.completed || task.deletedAt || !task.due || !task.time || task.reminder === null) continue;
-        const at = new Date(`${task.due}T${task.time}`).getTime() - task.reminder * 60_000;
-        const key = `${task.id}:${task.due}:${task.time}:${task.reminder}`;
+        if (task.completed || task.deletedAt || !task.due || !task.time) continue;
+        for (const minutes of taskReminders(task)) {
+        const at = new Date(`${task.due}T${task.time}`).getTime() - minutes * 60_000;
+        const key = `${task.id}:${task.due}:${task.time}:${minutes}`;
         if (now >= at && now - at < 120_000 && !fired.current.has(key)) {
           fired.current.add(key);
           toast(tr(settings.lang, 'reminderToast', { title: task.title }), { tone: 'info' });
@@ -25,6 +27,7 @@ export const useReminders = () => {
               /* notifications can be blocked */
             }
           }
+        }
         }
       }
     };

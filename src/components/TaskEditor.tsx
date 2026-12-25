@@ -19,9 +19,9 @@ import type { Priority, Recurrence, RepeatUnit } from '../types';
 import { live } from '../lib/select';
 import { cn, PRIORITY_META, uid } from '../lib/utils';
 import { fmtDateLong, todayKey } from '../lib/date';
+import { REMINDER_CHOICES, reminderLabel as labelFor, taskReminders } from '../lib/reminders';
 
 const REPEATS: Recurrence[] = ['none', 'daily', 'weekdays', 'weekly', 'monthly', 'yearly', 'custom'];
-const REMINDERS: (number | null)[] = [null, 0, 5, 15, 30, 60, 1440];
 
 export const TaskEditor = () => {
   const t = useT();
@@ -54,6 +54,9 @@ export const TaskEditor = () => {
   if (!task) return null;
   const patch = (p: Parameters<typeof updateTask>[1]) => updateTask(task.id, p);
 
+  const setReminders = (next: number[]) =>
+    patch({ reminders: next, reminder: next.length ? Math.max(...next) : null });
+
   const repeatLabel = (r: Recurrence) =>
     t(
       r === 'none'
@@ -71,20 +74,6 @@ export const TaskEditor = () => {
                   : 'repeatYearly',
     );
 
-  const reminderLabel = (r: number | null) =>
-    r === null
-      ? t('reminderNone')
-      : r === 0
-        ? t('reminderAtTime')
-        : r === 5
-          ? t('reminder5')
-          : r === 15
-            ? t('reminder15')
-            : r === 30
-              ? t('reminder30')
-              : r === 60
-                ? t('reminder60')
-                : t('reminder1440');
 
   const addTag = () => {
     const value = tagInput.trim().replace(/^#/, '');
@@ -259,15 +248,33 @@ export const TaskEditor = () => {
               <Bell size={16} />
             </span>
             <span className="attr-label">{t('reminderLabel')}</span>
-            <div className="attr-control">
+            <div className="attr-control reminder-list">
+              {taskReminders(task).map((minutes) => (
+                <span key={minutes} className="chip is-active">
+                  {labelFor(minutes, lang)}
+                  <button
+                    type="button"
+                    className="chip-x"
+                    aria-label={t('delete')}
+                    onClick={() => setReminders(taskReminders(task).filter((m) => m !== minutes))}
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
               <select
                 className="input select"
-                value={task.reminder === null ? 'none' : String(task.reminder)}
-                onChange={(e) => patch({ reminder: e.target.value === 'none' ? null : Number(e.target.value) })}
+                value=""
+                aria-label={t('reminderAdd')}
+                onChange={(e) => {
+                  if (e.target.value === '') return;
+                  setReminders([...taskReminders(task), Number(e.target.value)]);
+                }}
               >
-                {REMINDERS.map((r) => (
-                  <option key={String(r)} value={r === null ? 'none' : String(r)}>
-                    {reminderLabel(r)}
+                <option value="">{t('reminderAdd')}</option>
+                {REMINDER_CHOICES.filter((m) => !taskReminders(task).includes(m)).map((m) => (
+                  <option key={m} value={m}>
+                    {labelFor(m, lang)}
                   </option>
                 ))}
               </select>

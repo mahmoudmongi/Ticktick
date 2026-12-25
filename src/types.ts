@@ -35,8 +35,10 @@ export interface Task extends Syncable {
   /** interval for recurrence 'custom' */
   repeatEvery: number;
   repeatUnit: RepeatUnit;
-  /** minutes before due time; 0 = at the time, null = no reminder */
+  /** minutes before due time; 0 = at the time, null = no reminder (legacy single value) */
   reminder: number | null;
+  /** several reminders, minutes before due time */
+  reminders?: number[];
   estimate: number;
 }
 
