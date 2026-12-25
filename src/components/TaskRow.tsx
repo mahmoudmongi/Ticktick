@@ -1,5 +1,5 @@
 import type { DragEvent } from 'react';
-import { AlignLeft, Bell, Check, Clock, ListChecks, Repeat, RotateCcw, Trash2 } from 'lucide-react';
+import { AlignLeft, Bell, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, ListChecks, Repeat, RotateCcw, Trash2 } from 'lucide-react';
 import type { Project, Task } from '../types';
 import { useStore, useT } from '../store';
 import { cn, PRIORITY_META } from '../lib/utils';
@@ -18,6 +18,8 @@ interface Props {
   selectMode?: boolean;
   selected?: boolean;
   onSelect?: (shift: boolean) => void;
+  expanded?: boolean;
+  onToggleExpand?: () => void;
 }
 
 export const TaskRow = ({
@@ -32,10 +34,14 @@ export const TaskRow = ({
   selectMode,
   selected,
   onSelect,
+  expanded,
+  onToggleExpand,
 }: Props) => {
+  const langDir = useStore((s) => s.settings.lang);
   const t = useT();
   const lang = useStore((s) => s.settings.lang);
   const toggleTask = useStore((s) => s.toggleTask);
+  const toggleSubtask = useStore((s) => s.toggleSubtask);
   const deleteTask = useStore((s) => s.deleteTask);
   const restoreTask = useStore((s) => s.restoreTask);
   const destroyTask = useStore((s) => s.destroyTask);
@@ -101,6 +107,19 @@ export const TaskRow = ({
 
       <div className="task-body">
         <div className="task-line">
+          {total > 0 && onToggleExpand && (
+            <button
+              className="caret"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleExpand();
+              }}
+              aria-label={t(expanded ? 'collapse' : 'expand')}
+              type="button"
+            >
+              {expanded ? <ChevronDown size={13} /> : langDir === 'ar' ? <ChevronLeft size={13} /> : <ChevronRight size={13} />}
+            </button>
+          )}
           <span className="task-title">{task.title}</span>
           {task.priority === 3 && <span className="flag" title={t('priorityHigh')}>!</span>}
         </div>
@@ -147,6 +166,26 @@ export const TaskRow = ({
             </span>
           )}
         </div>
+        {expanded && total > 0 && (
+          <ul className="subtasks-inline">
+            {task.subtasks.map((sub) => (
+              <li key={sub.id} className={cn(sub.done && 'is-done')}>
+                <button
+                  className="check sm"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleSubtask(task.id, sub.id);
+                  }}
+                  aria-label={sub.done ? t('markIncomplete') : t('markComplete')}
+                  type="button"
+                >
+                  <Check size={9} strokeWidth={3.4} />
+                </button>
+                <span>{sub.title}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       <div className="task-actions">

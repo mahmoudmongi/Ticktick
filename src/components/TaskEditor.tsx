@@ -18,7 +18,7 @@ import { INBOX, useStore, useT } from '../store';
 import type { Priority, Recurrence, RepeatUnit } from '../types';
 import { live } from '../lib/select';
 import { cn, PRIORITY_META, uid } from '../lib/utils';
-import { fmtDateLong, todayKey } from '../lib/date';
+import { allDayNames, fmtDateLong, todayKey } from '../lib/date';
 import { REMINDER_CHOICES, reminderLabel as labelFor, taskReminders } from '../lib/reminders';
 
 const REPEATS: Recurrence[] = ['none', 'daily', 'weekdays', 'weekly', 'monthly', 'yearly', 'custom'];
@@ -218,6 +218,28 @@ export const TaskEditor = () => {
                   </option>
                 ))}
               </select>
+              {task.recurrence === 'weekly' && (
+                <div className="repeat-days">
+                  <span>{t('repeatOn')}</span>
+                  {allDayNames(lang, true).map((name, day) => {
+                    const on = (task.repeatOn ?? []).includes(day);
+                    return (
+                      <button
+                        key={name}
+                        type="button"
+                        className={cn('day-pill', on && 'is-on')}
+                        onClick={() => {
+                          const cur = task.repeatOn ?? [];
+                          const next = on ? cur.filter((d) => d !== day) : [...cur, day];
+                          patch({ repeatOn: next });
+                        }}
+                      >
+                        {name}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
               {task.recurrence === 'custom' && (
                 <div className="repeat-custom">
                   <span>{t('repeatEvery')}</span>

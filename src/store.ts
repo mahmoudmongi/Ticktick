@@ -159,6 +159,7 @@ interface State {
   addTask: (input: Partial<Task> & { title: string }) => string;
   updateTask: (id: string, patch: Partial<Task>) => void;
   toggleTask: (id: string) => void;
+  toggleSubtask: (taskId: string, subtaskId: string) => void;
   deleteTask: (id: string) => void;
   restoreTask: (id: string) => void;
   destroyTask: (id: string) => void;
@@ -255,6 +256,14 @@ export const useStore = create<State>()(
         set((s) => ({
           tasks: s.tasks.map((t) => (t.id === id ? { ...t, ...patch, updatedAt: now() } : t)),
         })),
+
+      toggleSubtask: (taskId, subtaskId) => {
+        const task = get().tasks.find((x) => x.id === taskId);
+        if (!task) return;
+        get().updateTask(taskId, {
+          subtasks: task.subtasks.map((st) => (st.id === subtaskId ? { ...st, done: !st.done } : st)),
+        });
+      },
 
       toggleTask: (id) => {
         const task = get().tasks.find((t) => t.id === id);

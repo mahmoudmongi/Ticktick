@@ -18,8 +18,16 @@ export const nextOccurrence = (task: Task): string => {
       return addDays(base, 1);
     case 'weekdays':
       return nextWeekdayOnly(base);
-    case 'weekly':
+    case 'weekly': {
+      const days = task.repeatOn?.length ? [...new Set(task.repeatOn)].sort() : [];
+      if (!days.length) return addDays(base, 7);
+      let key = addDays(base, 1);
+      for (let i = 0; i < 7; i++) {
+        if (days.includes(fromKey(key).getDay())) return key;
+        key = addDays(key, 1);
+      }
       return addDays(base, 7);
+    }
     case 'monthly':
       return addMonths(base, 1);
     case 'yearly':

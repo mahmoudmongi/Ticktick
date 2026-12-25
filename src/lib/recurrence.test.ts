@@ -26,3 +26,14 @@ test('custom intervals respect the unit and clamp to at least one', () => {
 test('none keeps the same day', () => {
   assert.equal(nextOccurrence(task({ recurrence: 'none' })), '2026-12-25');
 });
+
+test('weekly can target chosen weekdays', () => {
+  // 2026-12-25 is a Friday; Monday (1) and Wednesday (3) are next
+  assert.equal(nextOccurrence(task({ recurrence: 'weekly', repeatOn: [1, 3] })), '2026-12-28');
+  assert.equal(
+    nextOccurrence(task({ due: '2026-12-28', recurrence: 'weekly', repeatOn: [1, 3] })),
+    '2026-12-30',
+  );
+  // an empty list keeps the plain seven-day step
+  assert.equal(nextOccurrence(task({ recurrence: 'weekly', repeatOn: [] })), '2027-01-01');
+});

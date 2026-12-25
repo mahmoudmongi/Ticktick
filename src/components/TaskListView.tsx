@@ -51,6 +51,14 @@ export const TaskListView = ({ view, query }: { view: View; query: string }) => 
   );
   const flat = useMemo(() => groups.flatMap((g) => g.tasks), [groups]);
   const [focusIdx, setFocusIdx] = useState(-1);
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const toggleExpand = (id: string) =>
+    setExpanded((cur) => {
+      const next = new Set(cur);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   const focusId = focusIdx >= 0 ? flat[focusIdx]?.id : undefined;
 
   useEffect(() => {
@@ -292,6 +300,8 @@ export const TaskListView = ({ view, query }: { view: View; query: string }) => 
                   trashMode={isTrash}
                   selectMode={selectMode}
                   selected={selected.has(task.id)}
+                  expanded={expanded.has(task.id)}
+                  onToggleExpand={() => toggleExpand(task.id)}
                   onSelect={(shift) => toggle(task.id, flat.indexOf(task), shift)}
                   onOpen={() => selectTask(task.id)}
                   onDragStart={() => {
