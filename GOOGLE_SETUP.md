@@ -1,45 +1,77 @@
-# ربط Google Drive — الطريقة الحالية (Personal mode)
+# ربط Google Drive — واجهة Google Auth Platform الحالية
 
-> واجهة Google تغيّرت: لم يبقَ «OAuth consent screen» القديم ولا «Test users». الأسهل الآن هو
-> **Personal mode**: صفحة واحدة تنشئ المشروع و Client ID معًا، بدون تحقق، وبدون شاشة
-> «Google hasn't verified this app»، وبدون انتهاء صلاحية كل 7 أيام.
+> الواجهة القديمة «OAuth consent screen» لم تبقَ؛ مكانها الآن **Google Auth Platform**
+> بأقسام: Overview / Branding / Audience / Clients / Data access / Verification Center.
+> التطبيق يستخدم **Google Identity Services** (نوع Web application) — أي أنه يحتاج
+> **Authorized JavaScript origins** فقط، ولا يحتاج Redirect URI ولا Client secret.
 
-## أسرع طريق (دقيقة واحدة، من داخل التطبيق)
+## النطاقات التي يطلبها التطبيق
 
-1. افتح التطبيق ← **الإعدادات** ← «المزامنة والنسخ الاحتياطي».
-2. اضغط زر **«أنشئ Client ID في Google»** (يفتح الصفحة الصحيحة مباشرة).
-3. في الصفحة:
-   - **Application type** = `Web application`.
-   - **Authorized JavaScript origins**: أضف رابط التطبيق **بدون مسار**، مثل:
+```
+https://www.googleapis.com/auth/drive.appdata     ← مجلد التطبيق المخفي (appDataFolder)
+https://www.googleapis.com/auth/userinfo.email    ← لعرض البريد المتصل
+openid
+```
+
+`drive.appdata` لا يمنح وصولًا لبقية ملفات Drive، بل لمجلد خاص بالتطبيق فقط.
+
+## أسرع طريق (من داخل التطبيق)
+
+1. الإعدادات ← «المزامنة والنسخ الاحتياطي».
+2. اضغط **«أنشئ Client ID في Google»** — يفتح صفحة إنشاء الـ client مباشرة، وفيها:
+   - **Application type** = `Web application`
+   - **Authorized JavaScript origins**: أضف أصل التطبيق **بدون مسار وبدون `/`** في الآخر:
      - `http://localhost:12000`
-     - `https://work-1-noplguadehnvutsk.prod-runtime.all-hands.dev`
-     - `https://work-2-noplguadehnvutsk.prod-runtime.all-hands.dev`
-   - علّم على **Terms of Service** ← **Continue**.
-4. ستظهر نافذة **OAuth client created**: انسخ **Client ID** فقط (السر/Client secret غير مطلوب لهذا التطبيق).
-5. الصقه في الإعدادات ← **«اربط حساب Google»**.
+     - رابط النشر، مثل `https://ticktick.<اسم-حسابك>.workers.dev`
+   - **Create**
+3. انسخ **Client ID** فقط (شكله `1234567890-abc.apps.googleusercontent.com`).
+4. الصقه في الإعدادات ← **«اربط حساب Google»**.
 
-## لو ظهر خطأ 403 / `accessNotConfigured`
+## الطريق اليدوي خطوة بخطوة
 
-معناه أن **Google Drive API** غير مفعّل في نفس المشروع (Personal mode لا يفعّلها تلقائيًا):
-اضغط زر **«فعّل Google Drive API من هنا»** في الإعدادات ← **Enable**. ثم أعد المحاولة.
-
-## الطريق اليدوي (لو حبيت تتحكم في المشروع)
-
-1. <https://console.cloud.google.com/> ← اختر/أنشئ مشروعًا.
+1. <https://console.cloud.google.com/> ← اختر مشروعًا أو أنشئ واحدًا.
 2. **APIs & Services → Library** ← ابحث **Google Drive API** ← **Enable**.
-3. من قائمة الهامبرغر أو البحث العلوي افتح **Google Auth Platform**:
+   (بدون هذه الخطوة يظهر `403 accessNotConfigured`.)
+3. افتح **Google Auth Platform** (من البحث العلوي أو APIs & Services):
    - **Branding**: اسم التطبيق `Maham`، بريد الدعم، بريد المطوّر.
-   - **Audience**: اختر **External** (أو **Personal** إن ظهر الخيار) — لو External أضف بريدك في **Test users**.
+   - **Audience**: `External`. وفي وضع **Testing** أضف بريدك في **Test users** —
+     بدون ذلك يظهر `Access blocked` / `403 access_denied`.
+   - **Data access → Add or remove scopes**: أضف النطاقات الثلاثة أعلاه
+     (`drive.appdata`، `userinfo.email`، `openid`).
    - **Clients → Create client → Web application** ← أضف الـ origins ← **Create**.
-4. انسخ **Client ID** والصقه في الإعدادات.
+4. انسخ **Client ID** والصقه في الإعدادات ← «اربط حساب Google».
 
-> في وضع **External/Testing** ستظهر شاشة «unverified app» (Advanced → Continue) وقد تحتاج موافقة كل
-> فترة قصيرة، ولهذا يُفضّل **Personal mode**.
+## بعد كل نشر جديد
+
+أضف رابط النشر في **Authorized JavaScript origins** لنفس الـ client:
+
+```
+https://ticktick.<اسم-حسابك>.workers.dev
+```
+
+التطبيق يعرض في الإعدادات **الأصل (origin) الحالي بالضبط** مع زر نسخ — استخدمه كما هو
+حتى لا يحدث اختلاف بين `www` وبدونها أو بين `http` و`https`.
+
+بديل دائم: ضع المتغير `VITE_GOOGLE_CLIENT_ID` في Cloudflare وأعد النشر، فيصل الـ Client ID
+لباقي الأجهزة تلقائيًا دون لصق يدوي.
+
+## أخطاء شائعة
+
+| الخطأ | السبب | الحل |
+|---|---|---|
+| `Error 400: origin_mismatch` | الأصل غير مسجّل، أو فيه مسار/`/` زائد، أو `www` مختلفة | أضف الأصل بالضبط كما يعرضه التطبيق |
+| `Access blocked` / `403 access_denied` | البريد ليس في Test users | Audience ← Test users ← أضف بريدك |
+| `403 accessNotConfigured` | Google Drive API غير مفعّلة | Library ← Google Drive API ← Enable |
+| `Google hasn't verified this app` | التطبيق في وضع Testing | Advanced ← Go to Maham (unsafe) — طبيعي |
+| `missing-client-id` | لم يُحفظ الـ Client ID | الإعدادات ← المزامنة ← الصق Client ID واحفظ |
+
+> نشر التطبيق للناس (Publishing status → In production) مع `drive.appdata` يطلب
+> **Verification** من Google؛ غير مطلوب للاستخدام الشخصي.
 
 ## التأكد أن الملف رُفع
 
-- الإعدادات ← «آخر نسخة» يجب أن تعرض وقتًا حديثًا، والنقطة بجانب العنوان تصبح خضراء.
-- للتحقق برمجيًا (مجلد التطبيق مخفي عن واجهة Drive العادية):
+- الإعدادات ← «آخر نسخة» تعرض وقتًا حديثًا، والنقطة بجانب العنوان تصبح خضراء.
+- للتحقق برمجيًا (المجلد مخفي عن واجهة Drive العادية):
 
 ```bash
 curl -s -H "Authorization: Bearer $TOKEN" \
@@ -51,4 +83,3 @@ curl -s -H "Authorization: Bearer $TOKEN" \
 - التوكن يُحفظ في `localStorage` على جهازك بصلاحية ساعة ثم يُجدَّد تلقائيًا، ويُمسح عند «فصل».
 - لا يُرسل أي شيء إلى أي سيرفر غير `googleapis.com`.
 - لإلغاء الوصول: <https://myaccount.google.com/permissions> ← أزل تطبيق `Maham`.
-- Personal mode يعمل فقط مع الحساب الذي أنشأه (هذا هو المطلوب للاستخدام الشخصي).
