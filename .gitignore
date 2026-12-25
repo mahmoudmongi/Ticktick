@@ -10,3 +10,5 @@ dev-dist
 .logs
 .openhands
 .agent_tmp
+
+.wrangler
