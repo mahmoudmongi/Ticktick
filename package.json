@@ -33,6 +33,6 @@
     "esbuild@0.25.12": true
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.19.0"
   }
 }

@@ -111,7 +111,7 @@ git push -u origin main
    - **Build command:** `npm run build`
    - **Build output directory:** `dist`
    - **Environment variables (اختياري لكن مستحسن):**
-     - `NODE_VERSION` = `20`
+     - `NODE_VERSION` = `22`
      - `VITE_GOOGLE_CLIENT_ID` = الـ Client ID بتاعك (يتدمج وقت البناء فيظهر جاهزًا في كل الأجهزة)
 4. **Save and Deploy** ← بعد دقيقة هتلاقي رابط مثل `https://ticktick.pages.dev`.
 
@@ -200,3 +200,5 @@ scripts/gen-icons.mjs     توليد أيقونات PNG بدون مكتبات خ
 - لا حسابات، لا تحليلات، لا تتبع.
 - البيانات على جهازك، ونسخة اختيارية في حسابك على Google Drive.
 - يمكنك تصدير نسخة JSON من الإعدادات ← «البيانات»، أو حذف كل شيء.
+
+> ملاحظة: المشروع يحتاج **Node 22.19+** لأن `wrangler@4` بيطلبها، و`vite@7` بيطلب `^20.19 || >=22.12`.
