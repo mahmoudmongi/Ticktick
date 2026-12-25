@@ -1,6 +1,7 @@
 export type Priority = 0 | 1 | 2 | 3;
 
-export type Recurrence = 'none' | 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'yearly';
+export type Recurrence = 'none' | 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'yearly' | 'custom';
+export type RepeatUnit = 'day' | 'week' | 'month';
 
 export interface Subtask {
   id: string;
@@ -31,6 +32,9 @@ export interface Task extends Syncable {
   completed: boolean;
   completedAt: number | null;
   recurrence: Recurrence;
+  /** interval for recurrence 'custom' */
+  repeatEvery: number;
+  repeatUnit: RepeatUnit;
   /** minutes before due time; 0 = at the time, null = no reminder */
   reminder: number | null;
   estimate: number;

@@ -6,7 +6,7 @@ import { groupTasks, live, selectViewTasks } from '../lib/select';
 import { applyFilter } from '../lib/filters';
 import { cn, PRIORITY_META } from '../lib/utils';
 import { TaskRow } from './TaskRow';
-import { todayKey } from '../lib/date';
+import { addDays, todayKey } from '../lib/date';
 
 const SORTS: Settings['sort'][] = ['manual', 'due', 'priority', 'created'];
 const GROUPS: Settings['group'][] = ['none', 'due', 'priority', 'project'];
@@ -279,6 +279,32 @@ export const TaskListView = ({ view, query }: { view: View; query: string }) => 
                 <span className="priority-dot" style={{ background: PRIORITY_META[p].color }} />
               </button>
             ))}
+            <select
+              className="bulk-move"
+              value=""
+              disabled={!selected.size}
+              onChange={(e) => {
+                if (!e.target.value) return;
+                const due =
+                  e.target.value === 'today'
+                    ? todayKey()
+                    : e.target.value === 'tomorrow'
+                      ? addDays(todayKey(), 1)
+                      : e.target.value === 'week'
+                        ? addDays(todayKey(), 7)
+                        : null;
+                bulkUpdate(ids, { due });
+                toast(t('bulkDueToast'), { tone: 'success' });
+                exitSelect();
+              }}
+              aria-label={t('bulkDue')}
+            >
+              <option value="">{t('bulkDue')}</option>
+              <option value="today">{t('bulkDueToday')}</option>
+              <option value="tomorrow">{t('bulkDueTomorrow')}</option>
+              <option value="week">{t('bulkDueWeek')}</option>
+              <option value="clear">{t('bulkDueClear')}</option>
+            </select>
             <select
               className="bulk-move"
               value=""

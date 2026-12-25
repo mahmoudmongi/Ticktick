@@ -1277,3 +1277,10 @@ input, select, textarea { font: inherit; color: inherit; }
   justify-content: flex-end;
 }
 .detail-foot .foot-actions { display: flex; align-items: center; gap: 6px; }
+
+/* ---------- custom repeat ---------- */
+.repeat-custom {
+  display: flex; align-items: center; gap: 6px; margin-top: 6px;
+  font-size: 12px; color: var(--muted);
+}
+.input.num { width: 62px; text-align: center; direction: ltr; }

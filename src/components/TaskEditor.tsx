@@ -15,12 +15,12 @@ import {
   Copy,
 } from 'lucide-react';
 import { INBOX, useStore, useT } from '../store';
-import type { Priority, Recurrence } from '../types';
+import type { Priority, Recurrence, RepeatUnit } from '../types';
 import { live } from '../lib/select';
 import { cn, PRIORITY_META, uid } from '../lib/utils';
 import { fmtDateLong, todayKey } from '../lib/date';
 
-const REPEATS: Recurrence[] = ['none', 'daily', 'weekdays', 'weekly', 'monthly', 'yearly'];
+const REPEATS: Recurrence[] = ['none', 'daily', 'weekdays', 'weekly', 'monthly', 'yearly', 'custom'];
 const REMINDERS: (number | null)[] = [null, 0, 5, 15, 30, 60, 1440];
 
 export const TaskEditor = () => {
@@ -55,7 +55,21 @@ export const TaskEditor = () => {
   const patch = (p: Parameters<typeof updateTask>[1]) => updateTask(task.id, p);
 
   const repeatLabel = (r: Recurrence) =>
-    t(r === 'none' ? 'repeatNone' : r === 'daily' ? 'repeatDaily' : r === 'weekdays' ? 'repeatWeekdays' : r === 'weekly' ? 'repeatWeekly' : r === 'monthly' ? 'repeatMonthly' : 'repeatYearly');
+    t(
+      r === 'none'
+        ? 'repeatNone'
+        : r === 'daily'
+          ? 'repeatDaily'
+          : r === 'weekdays'
+            ? 'repeatWeekdays'
+            : r === 'weekly'
+              ? 'repeatWeekly'
+              : r === 'monthly'
+                ? 'repeatMonthly'
+                : r === 'custom'
+                  ? 'repeatCustom'
+                  : 'repeatYearly',
+    );
 
   const reminderLabel = (r: number | null) =>
     r === null
@@ -215,6 +229,28 @@ export const TaskEditor = () => {
                   </option>
                 ))}
               </select>
+              {task.recurrence === 'custom' && (
+                <div className="repeat-custom">
+                  <span>{t('repeatEvery')}</span>
+                  <input
+                    className="input num"
+                    type="number"
+                    min={1}
+                    max={99}
+                    value={task.repeatEvery ?? 1}
+                    onChange={(e) => patch({ repeatEvery: Math.min(99, Math.max(1, Number(e.target.value) || 1)) })}
+                  />
+                  <select
+                    className="input select"
+                    value={task.repeatUnit ?? 'day'}
+                    onChange={(e) => patch({ repeatUnit: e.target.value as RepeatUnit })}
+                  >
+                    <option value="day">{t('repeatDays')}</option>
+                    <option value="week">{t('repeatWeeks')}</option>
+                    <option value="month">{t('repeatMonths')}</option>
+                  </select>
+                </div>
+              )}
             </div>
           </div>
 

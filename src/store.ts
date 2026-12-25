@@ -1,12 +1,14 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { FocusSession, Habit, Project, SavedFilter, Settings, Snapshot, Task, Toast, View } from './types';
-import { addDays, addMonths, fromKey, todayKey } from './lib/date';
+import { addDays, todayKey } from './lib/date';
 import { tr, type Key } from './i18n';
 import { mergeSnapshot } from './lib/merge';
 import { uid } from './lib/utils';
 
 export { INBOX } from './lib/constants';
+export { nextOccurrence } from './lib/recurrence';
+import { nextOccurrence } from './lib/recurrence';
 import { INBOX } from './lib/constants';
 
 const now = () => Date.now();
@@ -50,6 +52,8 @@ const seedTasks = (): Task[] => {
     completed: false,
     completedAt: null,
     recurrence: 'none',
+    repeatEvery: 1,
+    repeatUnit: 'day',
     reminder: null,
     estimate: 0,
     ...partial,
@@ -131,34 +135,6 @@ const seedHabits = (): Habit[] => {
       deletedAt: null,
     };
   });
-};
-
-const nextWeekdayOnly = (base: string) => {
-  let key = addDays(base, 1);
-  for (let i = 0; i < 7; i++) {
-    const day = fromKey(key).getDay();
-    if (day !== 0 && day !== 6) return key;
-    key = addDays(key, 1);
-  }
-  return key;
-};
-
-export const nextOccurrence = (task: Task): string => {
-  const base = task.due ?? todayKey();
-  switch (task.recurrence) {
-    case 'daily':
-      return addDays(base, 1);
-    case 'weekdays':
-      return nextWeekdayOnly(base);
-    case 'weekly':
-      return addDays(base, 7);
-    case 'monthly':
-      return addMonths(base, 1);
-    case 'yearly':
-      return addMonths(base, 12);
-    default:
-      return base;
-  }
 };
 
 interface State {
@@ -265,6 +241,8 @@ export const useStore = create<State>()(
           completed: false,
           completedAt: null,
           recurrence: input.recurrence ?? 'none',
+          repeatEvery: input.repeatEvery ?? 1,
+          repeatUnit: input.repeatUnit ?? 'day',
           reminder: input.reminder ?? null,
           estimate: input.estimate ?? 0,
         };
