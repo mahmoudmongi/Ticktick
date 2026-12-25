@@ -9,7 +9,9 @@
     "preview": "vite preview --host 0.0.0.0 --port 12000",
     "typecheck": "tsc -b --noEmit",
     "test": "node --test --experimental-strip-types src/lib/*.test.ts",
-    "icons": "node scripts/gen-icons.mjs"
+    "icons": "node scripts/gen-icons.mjs",
+    "deploy": "npm run build && wrangler deploy",
+    "deploy:pages": "npm run build && wrangler pages deploy dist --project-name maham"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
@@ -24,7 +26,8 @@
     "@vitejs/plugin-react": "^4.3.4",
     "typescript": "^5.7.2",
     "vite": "^6.0.5",
-    "vite-plugin-pwa": "^2.0.0"
+    "vite-plugin-pwa": "^2.0.0",
+    "wrangler": "^4.177.0"
   },
   "allowScripts": {
     "esbuild@0.25.12": true

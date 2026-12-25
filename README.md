@@ -137,6 +137,34 @@ npx wrangler pages deploy dist --project-name maham
 Cloudflare Pages ← **Custom domains** ← أضف نطاقك، وبعدها أضف النطاق الجديد كذلك في
 **Authorized JavaScript origins** عند Google.
 
+
+### النشر على Cloudflare Workers (Static Assets) — لو المشروع من نوع Worker
+
+الريبو فيه `wrangler.jsonc` جاهز، فلا حاجة لأي إعداد إضافي:
+
+```jsonc
+{
+  "name": "maham",
+  "compatibility_date": "2026-12-25",
+  "assets": { "directory": "./dist", "not_found_handling": "single-page-application" }
+}
+```
+
+في لوحة Cloudflare ← المشروع ← **Settings → Build**:
+
+| الحقل | القيمة |
+|---|---|
+| Build command | `npm run build` |
+| Deploy command | `npx wrangler deploy` |
+| Root directory | `/` |
+
+وبعدها من جهازك: `npm run deploy` (بيبني ثم ينشر).
+
+> Workers Static Assets بيقرأ `_headers` و`_redirects` من مجلد `dist` تلقائيًا،
+> فسلوك الـ SPA وكاش الـ Service Worker زي Pages بالظبط.
+> لو الـ Deploy فشل برسالة `Missing entry-point to Worker script or to assets directory`
+> فمعناها أن `wrangler.jsonc` غير موجود في الفرع المنشور — تأكد من الفرع `main`.
+
 ### ملفات مساعدة للنشر
 
 - `public/_redirects` — يحوّل كل المسارات إلى `index.html` (تطبيق صفحة واحدة).
