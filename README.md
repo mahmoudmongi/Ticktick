@@ -160,7 +160,10 @@ Cloudflare Pages ← **Custom domains** ← أضف نطاقك، وبعدها أ�
 
 وبعدها من جهازك: `npm run deploy` (بيبني ثم ينشر).
 
-> Workers Static Assets بيقرأ `_headers` و`_redirects` من مجلد `dist` تلقائيًا،
+> Workers Static Assets بيقرأ `_headers` من مجلد `dist` تلقائيًا، والـ SPA fallback
+> بيتظبط من `not_found_handling` في `wrangler.jsonc` (مش من `_redirects`، لأن قاعدة
+> `/* /index.html 200` بيترفضها Workers بكود 100324 "Infinite loop" — Pages بس اللي بتقبلها).
+> لو رجعت لـ Pages ضيف `public/_redirects` بالسطر `/* /index.html 200`.
 > فسلوك الـ SPA وكاش الـ Service Worker زي Pages بالظبط.
 > لو الـ Deploy فشل برسالة `Missing entry-point to Worker script or to assets directory`
 > فمعناها أن `wrangler.jsonc` غير موجود في الفرع المنشور — تأكد من الفرع `main`.
