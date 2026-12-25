@@ -83,6 +83,9 @@ const fetchEmail = async (accessToken: string): Promise<string | null> => {
   }
 };
 
+// select_account keeps the chooser open so a second Google account can be picked.
+const PROMPT_MANUAL = 'select_account consent';
+
 export const requestToken = async (clientId: string, silent = false): Promise<Token> => {
   if (!clientId) throw new Error('missing-client-id');
   await loadGis();
@@ -93,7 +96,7 @@ export const requestToken = async (clientId: string, silent = false): Promise<To
     const client = window.google!.accounts.oauth2.initTokenClient({
       client_id: clientId,
       scope: SCOPE,
-      prompt: silent ? '' : 'consent',
+      prompt: silent ? '' : PROMPT_MANUAL,
       callback: async (resp) => {
         if (!resp.access_token) {
           reject(new Error(resp.error ?? 'no-token'));
@@ -110,7 +113,7 @@ export const requestToken = async (clientId: string, silent = false): Promise<To
       },
       error_callback: (err) => reject(new Error(err.type ?? 'oauth-error')),
     });
-    client.requestAccessToken({ prompt: silent ? '' : 'consent' });
+    client.requestAccessToken({ prompt: silent ? '' : PROMPT_MANUAL });
   });
 };
 

@@ -136,7 +136,7 @@ export const SettingsDialog = ({
 
   const disconnect = () => {
     forgetToken();
-    setSyncMeta({ googleEmail: null, syncState: 'idle', lastBackupAt: null });
+    setSyncMeta({ googleEmail: null, syncState: 'idle', syncError: null, lastBackupAt: null });
     setBackups([]);
   };
 
@@ -282,18 +282,21 @@ export const SettingsDialog = ({
             <p className="set-note">{t('syncExplain')}</p>
 
             {googleEmail ? (
-              <div className="account-row">
-                <div className="account-info">
-                  <span className="avatar">G</span>
-                  <div>
-                    <strong>{googleEmail}</strong>
-                    <span>{t('lastBackup')}: {fmtWhen(lastBackupAt)}</span>
+              <>
+                <div className="account-row">
+                  <div className="account-info">
+                    <span className="avatar">G</span>
+                    <div>
+                      <strong>{googleEmail}</strong>
+                      <span>{t('lastBackup')}: {fmtWhen(lastBackupAt)}</span>
+                    </div>
                   </div>
+                  <button className="btn btn-ghost sm" onClick={disconnect} type="button">
+                    <LogOut size={14} /> {t('disconnect')}
+                  </button>
                 </div>
-                <button className="btn btn-ghost sm" onClick={disconnect} type="button">
-                  <LogOut size={14} /> {t('disconnect')}
-                </button>
-              </div>
+                <p className="set-note">{t('switchAccountHint')}</p>
+              </>
             ) : (
               <>
                 <label className="field">
