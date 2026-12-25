@@ -1,0 +1,12 @@
+node_modules
+dist
+dev-dist
+.env
+.env.local
+*.log
+.DS_Store
+.vscode
+*.tsbuildinfo
+.logs
+.openhands
+.agent_tmp
