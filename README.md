@@ -113,14 +113,14 @@ git push -u origin main
    - **Environment variables (اختياري لكن مستحسن):**
      - `NODE_VERSION` = `20`
      - `VITE_GOOGLE_CLIENT_ID` = الـ Client ID بتاعك (يتدمج وقت البناء فيظهر جاهزًا في كل الأجهزة)
-4. **Save and Deploy** ← بعد دقيقة هتلاقي رابط مثل `https://maham.pages.dev`.
+4. **Save and Deploy** ← بعد دقيقة هتلاقي رابط مثل `https://ticktick.pages.dev`.
 
 ### ج) خطوة لا تُنسى بعد أول نشر
 
 أضف رابط Cloudflare إلى **Authorized JavaScript origins** في Google Console:
 
 ```
-https://maham.pages.dev
+https://ticktick.pages.dev
 ```
 
 وإلا هيظهر `Error 400: origin_mismatch` عند تسجيل الدخول (نفس الخطأ اللي واجهته مع رابط المعاينة).
@@ -129,7 +129,7 @@ https://maham.pages.dev
 
 ```bash
 npm run build
-npx wrangler pages deploy dist --project-name maham
+npx wrangler pages deploy dist --project-name ticktick
 ```
 
 ### نطاق مخصص
@@ -144,7 +144,7 @@ Cloudflare Pages ← **Custom domains** ← أضف نطاقك، وبعدها أ�
 
 ```jsonc
 {
-  "name": "maham",
+  "name": "ticktick",
   "compatibility_date": "2026-12-25",
   "assets": { "directory": "./dist", "not_found_handling": "single-page-application" }
 }

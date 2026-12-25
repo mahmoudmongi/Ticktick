@@ -11,7 +11,7 @@
     "test": "node --test --experimental-strip-types src/lib/*.test.ts",
     "icons": "node scripts/gen-icons.mjs",
     "deploy": "npm run build && wrangler deploy",
-    "deploy:pages": "npm run build && wrangler pages deploy dist --project-name maham"
+    "deploy:pages": "npm run build && wrangler pages deploy dist --project-name ticktick"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

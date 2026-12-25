@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "maham",
+  "name": "ticktick",
   "compatibility_date": "2026-12-25",
   "assets": {
     "directory": "./dist",
