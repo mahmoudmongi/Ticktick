@@ -23,6 +23,7 @@ const defaultSettings: Settings = {
   sort: 'manual',
   group: 'none',
   accent: 'indigo',
+  boardGroup: 'priority',
 };
 
 const seedProjects: Project[] = [
@@ -185,6 +186,7 @@ interface State {
   restoreTask: (id: string) => void;
   destroyTask: (id: string) => void;
   moveTaskToProject: (id: string, projectId: string) => void;
+  duplicateTask: (id: string) => string | null;
   bulkComplete: (ids: string[], done: boolean) => void;
   bulkDelete: (ids: string[]) => void;
   bulkUpdate: (ids: string[], patch: Partial<Task>) => void;
@@ -319,6 +321,25 @@ export const useStore = create<State>()(
         set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id), selectedTaskId: s.selectedTaskId === id ? null : s.selectedTaskId })),
 
       moveTaskToProject: (id, projectId) => get().updateTask(id, { projectId }),
+
+      duplicateTask: (id) => {
+        const source = get().tasks.find((t) => t.id === id);
+        if (!source) return null;
+        const ts = now();
+        const copy: Task = {
+          ...source,
+          id: uid(),
+          title: source.title,
+          completed: false,
+          completedAt: null,
+          createdAt: ts,
+          updatedAt: ts,
+          deletedAt: null,
+          subtasks: source.subtasks.map((st) => ({ ...st, id: uid(), done: false })),
+        };
+        set((s) => ({ tasks: [copy, ...s.tasks] }));
+        return copy.id;
+      },
 
       bulkComplete: (ids, done) => {
         const ts = now();

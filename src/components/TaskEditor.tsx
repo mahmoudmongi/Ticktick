@@ -12,6 +12,7 @@ import {
   Timer,
   Trash2,
   X,
+  Copy,
 } from 'lucide-react';
 import { INBOX, useStore, useT } from '../store';
 import type { Priority, Recurrence } from '../types';
@@ -31,6 +32,7 @@ export const TaskEditor = () => {
   const updateTask = useStore((s) => s.updateTask);
   const toggleTask = useStore((s) => s.toggleTask);
   const deleteTask = useStore((s) => s.deleteTask);
+  const duplicateTask = useStore((s) => s.duplicateTask);
   const restoreTask = useStore((s) => s.restoreTask);
   const selectTask = useStore((s) => s.selectTask);
   const toast = useStore((s) => s.toast);
@@ -349,6 +351,20 @@ export const TaskEditor = () => {
           {t('createdLabel')} · {new Date(task.createdAt).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short' })}
           {task.completedAt && ` · ${t('completedLabel')}`}
         </span>
+        <div className="foot-actions">
+        <button
+          className="btn btn-ghost sm"
+          type="button"
+          onClick={() => {
+            const id = duplicateTask(task.id);
+            if (id) {
+              selectTask(id);
+              toast(t('duplicatedToast'), { tone: 'success' });
+            }
+          }}
+        >
+          <Copy size={14} /> {t('duplicate')}
+        </button>
         <button
           className="btn btn-ghost sm danger"
           type="button"
@@ -363,6 +379,7 @@ export const TaskEditor = () => {
         >
           <Trash2 size={14} /> {t('delete')}
         </button>
+        </div>
       </footer>
     </aside>
   );

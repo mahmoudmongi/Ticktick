@@ -1,13 +1,23 @@
 import { useMemo, useState } from 'react';
 import type { DragEvent } from 'react';
-import { Check } from 'lucide-react';
+import { Check, Layers } from 'lucide-react';
 import { useStore, useT } from '../store';
-import type { Priority } from '../types';
+import type { Priority, Task } from '../types';
 import { live, isOverdue } from '../lib/select';
 import { cn, PRIORITY_META } from '../lib/utils';
 import { relativeDay } from '../lib/date';
+import { INBOX } from '../lib/constants';
+import { Segmented } from './ui';
 
-const COLUMNS: Priority[] = [3, 2, 1, 0];
+const PRIORITIES: Priority[] = [3, 2, 1, 0];
+
+type Column = {
+  id: string;
+  label: string;
+  color: string;
+  tasks: Task[];
+  apply: (id: string) => void;
+};
 
 export const BoardView = () => {
   const t = useT();
@@ -17,43 +27,79 @@ export const BoardView = () => {
   const updateTask = useStore((s) => s.updateTask);
   const selectTask = useStore((s) => s.selectTask);
   const toggleTask = useStore((s) => s.toggleTask);
-  const [hover, setHover] = useState<Priority | null>(null);
+  const [hover, setHover] = useState<string | null>(null);
+  const boardGroup = useStore((s) => s.settings.boardGroup ?? 'priority');
+  const updateSettings = useStore((s) => s.updateSettings);
 
   const projectMap = useMemo(() => new Map(live(projects).map((p) => [p.id, p])), [projects]);
 
   const columns = useMemo(() => {
     const alive = live(tasks).filter((x) => !x.completed);
-    return COLUMNS.map((p) => ({
-      priority: p,
-      tasks: alive
-        .filter((x) => x.priority === p)
-        .sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999')),
+    const byDue = (a: { due: string | null }, b: { due: string | null }) =>
+      (a.due ?? '9999').localeCompare(b.due ?? '9999');
+    if (boardGroup === 'project') {
+      const list = live(projects).sort((a, b) => a.order - b.order);
+      return [
+        ...list.map((project) => ({
+          id: project.id,
+          label: project.name,
+          color: project.color,
+          tasks: alive.filter((x) => x.projectId === project.id).sort(byDue),
+          apply: (id: string) => updateTask(id, { projectId: project.id }),
+        })),
+        {
+          id: INBOX,
+          label: t('inbox'),
+          color: 'var(--line-strong)',
+          tasks: alive.filter((x) => x.projectId === INBOX).sort(byDue),
+          apply: (id: string) => updateTask(id, { projectId: INBOX }),
+        },
+      ];
+    }
+    return PRIORITIES.map((priority) => ({
+      id: `p${priority}`,
+      label: t(PRIORITY_META[priority].key),
+      color: PRIORITY_META[priority].color,
+      tasks: alive.filter((x) => x.priority === priority).sort(byDue),
+      apply: (id: string) => updateTask(id, { priority }),
     }));
-  }, [tasks]);
+  }, [tasks, projects, boardGroup, updateTask, t]);
 
-  const onDrop = (e: DragEvent<HTMLDivElement>, priority: Priority) => {
+  const onDrop = (e: DragEvent<HTMLDivElement>, column: Column) => {
     e.preventDefault();
     const id = e.dataTransfer.getData('text/plain');
-    if (id) updateTask(id, { priority });
+    if (id) column.apply(id);
     setHover(null);
   };
 
   return (
-    <div className="board">
+    <div className="board-wrap">
+      <div className="board-tools">
+        <Layers size={13} />
+        <Segmented
+          value={boardGroup}
+          options={[
+            { value: 'priority', label: t('groupPriority') },
+            { value: 'project', label: t('groupProject') },
+          ]}
+          onChange={(v) => updateSettings({ boardGroup: v })}
+        />
+      </div>
+      <div className="board">
       {columns.map((col) => (
         <div
-          key={col.priority}
-          className={cn('board-col', hover === col.priority && 'is-hover')}
+          key={col.id}
+          className={cn('board-col', hover === col.id && 'is-hover')}
           onDragOver={(e) => {
             e.preventDefault();
-            setHover(col.priority);
+            setHover(col.id);
           }}
-          onDragLeave={() => setHover((h) => (h === col.priority ? null : h))}
-          onDrop={(e) => onDrop(e, col.priority)}
+          onDragLeave={() => setHover((h) => (h === col.id ? null : h))}
+          onDrop={(e) => onDrop(e, col)}
         >
           <header className="board-head">
-            <span className="board-flag" style={{ background: PRIORITY_META[col.priority].color }} />
-            <span>{t(PRIORITY_META[col.priority].key)}</span>
+            <span className="board-flag" style={{ background: col.color }} />
+            <span>{col.label}</span>
             <em>{col.tasks.length}</em>
           </header>
           <div className="board-cards">
@@ -104,6 +150,7 @@ export const BoardView = () => {
           </div>
         </div>
       ))}
+      </div>
     </div>
   );
 };

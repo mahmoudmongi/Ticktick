@@ -75,6 +75,7 @@ export interface Settings {
   sort: 'manual' | 'due' | 'priority' | 'created';
   group: 'none' | 'priority' | 'project' | 'due';
   accent: 'indigo' | 'blue' | 'teal' | 'rose' | 'amber';
+  boardGroup: 'priority' | 'project';
 }
 
 export interface FilterCond {
