@@ -959,3 +959,137 @@ input, select, textarea { font: inherit; color: inherit; }
   direction: ltr;
   text-align: left;
 }
+
+/* statistics */
+.stats {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 4px 2px 40px;
+}
+.stat-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+.stat-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.stat-card strong {
+  font-family: var(--font-display);
+  font-size: 26px;
+  line-height: 1;
+  color: var(--ink);
+}
+.stat-card strong small {
+  font-size: 12px;
+  color: var(--muted);
+  margin-inline-start: 3px;
+}
+.stat-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+.stat-block {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 16px;
+}
+.stat-block h3 {
+  margin: 0 0 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.stat-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 120px;
+}
+.stat-bar-slot {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  height: 100%;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 2px;
+}
+.stat-bar-slot span {
+  width: 100%;
+  border-radius: 4px 4px 2px 2px;
+  min-height: 3px;
+  transition: height 0.25s ease;
+}
+.fill-accent {
+  background: linear-gradient(180deg, var(--accent), var(--accent-2));
+  opacity: 0.85;
+}
+.fill-ok {
+  background: var(--ok);
+  opacity: 0.8;
+}
+.stat-projects {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.stat-project {
+  display: grid;
+  grid-template-columns: minmax(90px, 1fr) 2fr auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.stat-project-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stat-project-name i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+}
+.stat-project-track {
+  height: 7px;
+  border-radius: 99px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.stat-project-track span {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+}
+.stat-project-num {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+
+.legal-links {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+}
+.legal-links a {
+  color: var(--accent);
+  text-decoration: none;
+}
+.legal-links a:hover {
+  text-decoration: underline;
+}

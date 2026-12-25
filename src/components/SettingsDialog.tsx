@@ -468,6 +468,15 @@ export const SettingsDialog = ({
             <button className="btn btn-ghost sm" onClick={onOpenShortcuts} type="button">
               <Keyboard size={14} /> {t('shortcutsTitle')}
             </button>
+            <p className="set-hint legal-links">
+              <a href="privacy.html" target="_blank" rel="noreferrer">
+                {t('privacyPolicy')}
+              </a>
+              <span>·</span>
+              <a href="terms.html" target="_blank" rel="noreferrer">
+                {t('termsOfUse')}
+              </a>
+            </p>
           </section>
         </div>
       </Modal>

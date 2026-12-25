@@ -86,7 +86,8 @@ export type SmartId =
   | 'board'
   | 'matrix'
   | 'focus'
-  | 'habits';
+  | 'habits'
+  | 'stats';
 
 export type View =
   | { type: 'smart'; id: SmartId }

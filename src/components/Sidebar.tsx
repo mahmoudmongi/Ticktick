@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
+  BarChart3,
   CalendarDays,
   CheckCircle2,
   Grid2x2,
@@ -150,6 +151,9 @@ export const Sidebar = ({ open, onClose, onOpenSettings, onOpenSync }: Props) =>
         )}
         {navItem('habits', t('habits'), <Repeat size={17} />, undefined, isActive('smart', 'habits'), () =>
           go({ type: 'smart', id: 'habits' }),
+        )}
+        {navItem('stats', t('statsTitle'), <BarChart3 size={17} />, undefined, isActive('smart', 'stats'), () =>
+          go({ type: 'smart', id: 'stats' }),
         )}
       </div>
 

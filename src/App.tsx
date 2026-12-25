@@ -14,6 +14,7 @@ import { BoardView } from './components/BoardView';
 import { MatrixView } from './components/MatrixView';
 import { FocusView } from './components/FocusView';
 import { HabitsView } from './components/HabitsView';
+import { StatsView } from './components/StatsView';
 import { QuickAdd } from './components/QuickAdd';
 import { TaskEditor } from './components/TaskEditor';
 import { SearchPalette } from './components/SearchPalette';
@@ -170,13 +171,15 @@ export default function App() {
         return { title: t('focusTitle'), sub: t('focusSub') };
       case 'habits':
         return { title: t('habitsTitle'), sub: t('habitsSub') };
+      case 'stats':
+        return { title: t('statsTitle'), sub: t('statsSub') };
       default:
         return { title: t('brand') };
     }
   }, [view, tasks, projects, settings.lang, t]);
 
   const isList = view.type === 'project' || view.type === 'tag' || (view.type === 'smart' && ['inbox', 'today', 'next7', 'all', 'completed', 'trash'].includes(view.id));
-  const showQuickAdd = view.type !== 'smart' || !['calendar', 'board', 'matrix', 'focus', 'habits', 'trash', 'completed'].includes(view.id);
+  const showQuickAdd = view.type !== 'smart' || !['calendar', 'board', 'matrix', 'focus', 'habits', 'stats', 'trash', 'completed'].includes(view.id);
 
   return (
     <div className={cn('app', selectedId && 'has-detail', navOpen && 'nav-open')}>
@@ -207,6 +210,7 @@ export default function App() {
           {view.type === 'smart' && view.id === 'matrix' && <MatrixView />}
           {view.type === 'smart' && view.id === 'focus' && <FocusView />}
           {view.type === 'smart' && view.id === 'habits' && <HabitsView />}
+          {view.type === 'smart' && view.id === 'stats' && <StatsView />}
           {isList && <TaskListView view={view} query="" />}
         </main>
         {showQuickAdd && <QuickAdd />}
