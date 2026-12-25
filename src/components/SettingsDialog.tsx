@@ -36,6 +36,7 @@ export const SettingsDialog = ({
   const t = useT();
   const lang = useStore((s) => s.settings.lang);
   const theme = useStore((s) => s.settings.theme);
+  const accent = useStore((s) => s.settings.accent ?? 'indigo');
   const settings = useStore((s) => s.settings);
   const updateSettings = useStore((s) => s.updateSettings);
   const storedClientId = useStore((s) => s.googleClientId);
@@ -183,6 +184,19 @@ export const SettingsDialog = ({
                 { value: 'dark', label: t('dark') },
               ]}
             />
+            <div className="accent-row" role="group" aria-label={t('accent')}>
+              {ACCENTS.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  className={cn('accent-swatch', accent === a.id && 'is-active')}
+                  style={{ background: a.color }}
+                  onClick={() => updateSettings({ accent: a.id })}
+                  aria-label={t(a.label)}
+                  title={t(a.label)}
+                />
+              ))}
+            </div>
           </section>
 
           <section className="set-section">
@@ -497,3 +511,11 @@ export const SettingsDialog = ({
     </>
   );
 };
+
+const ACCENTS = [
+  { id: 'indigo' as const, color: '#2d50e6', label: 'accentIndigo' as const },
+  { id: 'blue' as const, color: '#0b7bd6', label: 'accentBlue' as const },
+  { id: 'teal' as const, color: '#0d9488', label: 'accentTeal' as const },
+  { id: 'rose' as const, color: '#d6336c', label: 'accentRose' as const },
+  { id: 'amber' as const, color: '#b45309', label: 'accentAmber' as const },
+];

@@ -5,6 +5,7 @@ import { live } from './lib/select';
 import { isTyping } from './lib/utils';
 import { startSync } from './lib/sync';
 import { useReminders } from './hooks/useReminders';
+import { filterSummary, liveFilters } from './lib/filters';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import { MobileNav } from './components/MobileNav';
@@ -29,6 +30,7 @@ export default function App() {
   const view = useStore((s) => s.view);
   const tasks = useStore((s) => s.tasks);
   const projects = useStore((s) => s.projects);
+  const filters = useStore((s) => s.filters);
   const selectedId = useStore((s) => s.selectedTaskId);
   const setView = useStore((s) => s.setView);
   const selectTask = useStore((s) => s.selectTask);
@@ -44,9 +46,10 @@ export default function App() {
     document.documentElement.lang = settings.lang;
     document.documentElement.dir = settings.lang === 'ar' ? 'rtl' : 'ltr';
     document.documentElement.dataset.theme = settings.theme;
+    document.documentElement.dataset.accent = settings.accent ?? 'indigo';
     const meta = document.querySelector('meta[name="theme-color"]');
     meta?.setAttribute('content', settings.theme === 'dark' ? '#0B0C0F' : '#F6F5F1');
-  }, [settings.lang, settings.theme]);
+  }, [settings.lang, settings.theme, settings.accent]);
 
   useEffect(() => {
     startSync();
@@ -142,6 +145,14 @@ export default function App() {
     if (view.type === 'tag') {
       return { title: `#${view.id}`, sub: t('tagSub', { tag: view.id }) };
     }
+    if (view.type === 'filter') {
+      const filter = liveFilters(filters).find((f) => f.id === view.id);
+      if (!filter) return { title: t('filters') };
+      return {
+        title: filter.name,
+        sub: filterSummary(filter.cond, settings.lang, projects),
+      };
+    }
     switch (view.id) {
       case 'inbox':
         return { title: t('inbox'), sub: t('inboxSub', { n: open.filter((x) => !x.due).length }) };
@@ -176,9 +187,13 @@ export default function App() {
       default:
         return { title: t('brand') };
     }
-  }, [view, tasks, projects, settings.lang, t]);
+  }, [view, tasks, projects, filters, settings.lang, t]);
 
-  const isList = view.type === 'project' || view.type === 'tag' || (view.type === 'smart' && ['inbox', 'today', 'next7', 'all', 'completed', 'trash'].includes(view.id));
+  const isList =
+    view.type === 'project' ||
+    view.type === 'tag' ||
+    view.type === 'filter' ||
+    (view.type === 'smart' && ['inbox', 'today', 'next7', 'all', 'completed', 'trash'].includes(view.id));
   const showQuickAdd = view.type !== 'smart' || !['calendar', 'board', 'matrix', 'focus', 'habits', 'stats', 'trash', 'completed'].includes(view.id);
 
   return (

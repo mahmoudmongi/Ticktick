@@ -1,8 +1,8 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useStore, useT } from '../store';
 import type { Task } from '../types';
-import { addDays, allDayNames, fmtTime, monthMatrix, monthName, relativeDay, startOfWeek, todayKey } from '../lib/date';
+import { addDays, allDayNames, fmtDate, fmtTime, monthMatrix, monthName, relativeDay, startOfWeek, todayKey } from '../lib/date';
 import { cn, PRIORITY_META } from '../lib/utils';
 import { live } from '../lib/select';
 import { Segmented } from './ui';
@@ -23,7 +23,10 @@ export const CalendarView = () => {
   const [cursor, setCursor] = useState({ y: now.getFullYear(), m: now.getMonth() });
   const [selected, setSelected] = useState<string>(todayKey());
   const [draft, setDraft] = useState('');
-  const [mode, setMode] = useState<'month' | 'week'>('month');
+  const [mode, setMode] = useState<'month' | 'week' | 'day'>('month');
+  const [slotHour, setSlotHour] = useState<number | null>(null);
+  const [slotTitle, setSlotTitle] = useState('');
+  const hoursRef = useRef<HTMLDivElement | null>(null);
   const [dropDay, setDropDay] = useState<string | null>(null);
   const dragTask = useRef<string | null>(null);
 
@@ -86,6 +89,38 @@ export const CalendarView = () => {
 
   const shiftWeek = (delta: number) => setSelected(addDays(selected, delta * 7));
 
+  const dayTasks = byDay.get(selected) ?? [];
+  const timedTasks = dayTasks.filter((x) => !!x.time);
+  const untimedTasks = dayTasks.filter((x) => !x.time);
+  const nowHour = new Date().getHours();
+
+  useEffect(() => {
+    if (mode !== 'day') return;
+    const firstTimed = dayTasks.find((x) => x.time);
+    const hour = firstTimed ? Number(firstTimed.time!.slice(0, 2)) : nowHour;
+    hoursRef.current?.querySelector<HTMLElement>(`[data-hour="${hour}"]`)?.scrollIntoView({ block: 'center' });
+  }, [mode, selected]);
+
+  const addAtHour = (hour: number) => {
+    const title = slotTitle.trim();
+    if (!title) {
+      setSlotHour(null);
+      return;
+    }
+    addTask({ title, due: selected, time: `${String(hour).padStart(2, '0')}:00` });
+    setSlotTitle('');
+    setSlotHour(null);
+  };
+
+  const moveToHour = (hour: number) => {
+    const id = dragTask.current;
+    dragTask.current = null;
+    setDropDay(null);
+    if (!id) return;
+    updateTask(id, { due: selected, time: `${String(hour).padStart(2, '0')}:00` });
+    toast(t('rescheduledToast', { day: relativeDay(selected, lang) }), { tone: 'success' });
+  };
+
   const quickAddForDay = () => {
     if (!draft.trim()) return;
     addTask({ title: draft.trim(), due: selected });
@@ -101,23 +136,24 @@ export const CalendarView = () => {
           options={[
             { value: 'month', label: t('monthView') },
             { value: 'week', label: t('weekView') },
+            { value: 'day', label: t('dayView') },
           ]}
           onChange={setMode}
         />
         <div className="cal-title">
           <h2>
-            {mode === 'month' ? (
+            {mode === 'month' && (
               <>
                 {monthName(cursor.m, lang)} <span>{cursor.y}</span>
               </>
-            ) : (
-              <span>{weekLabel(weekKeys, lang)}</span>
             )}
+            {mode === 'week' && <span>{weekLabel(weekKeys, lang)}</span>}
+            {mode === 'day' && <span>{fmtDate(selected, lang)}</span>}
           </h2>
           <div className="cal-nav">
             <button
               className="icon-btn"
-              onClick={() => (mode === 'week' ? shiftWeek(-1) : shift(-1))}
+              onClick={() => (mode === 'week' ? shiftWeek(-1) : mode === 'day' ? setSelected(addDays(selected, -1)) : shift(-1))}
               aria-label={t('prev')}
               type="button"
             >
@@ -136,7 +172,7 @@ export const CalendarView = () => {
             </button>
             <button
               className="icon-btn"
-              onClick={() => (mode === 'week' ? shiftWeek(1) : shift(1))}
+              onClick={() => (mode === 'week' ? shiftWeek(1) : mode === 'day' ? setSelected(addDays(selected, 1)) : shift(1))}
               aria-label={t('next')}
               type="button"
             >
@@ -258,6 +294,114 @@ export const CalendarView = () => {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {mode === 'day' && (
+        <div className="cal-day">
+          <div className="cal-day-head">
+            <span className="cal-day-date">{relativeDay(selected, lang)}</span>
+            <span className="cal-day-count">{t('nTasks', { n: dayTasks.length })}</span>
+          </div>
+
+          <div className="cal-allday">
+            <span className="cal-hour-label">{t('allDay')}</span>
+            <div className="cal-allday-list">
+              {untimedTasks.map((task) => (
+                <div
+                  key={task.id}
+                  className={cn('cal-item', `p${task.priority}`, task.completed && 'is-done')}
+                  draggable
+                  onDragStart={() => {
+                    dragTask.current = task.id;
+                  }}
+                  onDragEnd={() => {
+                    dragTask.current = null;
+                  }}
+                  onClick={() => selectTask(task.id)}
+                >
+                  {task.title}
+                </div>
+              ))}
+              {untimedTasks.length === 0 && <span className="cal-day-empty">{t('noTasksHere')}</span>}
+            </div>
+          </div>
+
+          <div className="cal-hours" ref={hoursRef}>
+            {Array.from({ length: 24 }, (_, hour) => {
+              const label = `${String(hour).padStart(2, '0')}:00`;
+              const items = timedTasks.filter((x) => Number(x.time!.slice(0, 2)) === hour);
+              const isNow = selected === todayKey() && hour === nowHour;
+              return (
+                <div
+                  key={hour}
+                  data-hour={hour}
+                  className={cn('cal-hour', isNow && 'is-now', dropDay === `h${hour}` && 'is-drop')}
+                  onDragOver={(e) => {
+                    if (!dragTask.current) return;
+                    e.preventDefault();
+                    setDropDay(`h${hour}`);
+                  }}
+                  onDragLeave={() => setDropDay((cur) => (cur === `h${hour}` ? null : cur))}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    moveToHour(hour);
+                  }}
+                >
+                  <span className="cal-hour-label">{fmtTime(label, lang)}</span>
+                  <div className="cal-hour-body">
+                    {items.map((task) => (
+                      <div
+                        key={task.id}
+                        className={cn('cal-item', `p${task.priority}`, task.completed && 'is-done')}
+                        draggable
+                        onDragStart={() => {
+                          dragTask.current = task.id;
+                        }}
+                        onDragEnd={() => {
+                          dragTask.current = null;
+                          setDropDay(null);
+                        }}
+                        onClick={() => selectTask(task.id)}
+                      >
+                        <em>{fmtTime(task.time!, lang)}</em>
+                        {task.title}
+                      </div>
+                    ))}
+                    {slotHour === hour ? (
+                      <input
+                        className="cal-slot-input"
+                        autoFocus
+                        value={slotTitle}
+                        placeholder={t('newTask')}
+                        onChange={(e) => setSlotTitle(e.target.value)}
+                        onBlur={() => addAtHour(hour)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') addAtHour(hour);
+                          if (e.key === 'Escape') {
+                            setSlotTitle('');
+                            setSlotHour(null);
+                          }
+                        }}
+                      />
+                    ) : (
+                      <button
+                        className="cal-hour-add"
+                        onClick={() => {
+                          setSlotHour(hour);
+                          setSlotTitle('');
+                        }}
+                        aria-label={t('newTask')}
+                        type="button"
+                      >
+                        <Plus size={12} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
 

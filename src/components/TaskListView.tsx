@@ -3,6 +3,7 @@ import { ArrowDownUp, CheckSquare, Layers, Sparkles, Trash2, X } from 'lucide-re
 import { useStore, useT } from '../store';
 import type { Priority, Settings, View } from '../types';
 import { groupTasks, live, selectViewTasks } from '../lib/select';
+import { applyFilter } from '../lib/filters';
 import { cn, PRIORITY_META } from '../lib/utils';
 import { TaskRow } from './TaskRow';
 import { todayKey } from '../lib/date';
@@ -32,12 +33,15 @@ export const TaskListView = ({ view, query }: { view: View; query: string }) => 
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
+  const savedFilters = useStore((s) => s.filters);
+  const activeFilter = view.type === 'filter' ? savedFilters.find((f) => f.id === view.id && !f.deletedAt) : undefined;
+
   const filtered = useMemo(() => {
-    const base = selectViewTasks(tasks, view);
+    const base = activeFilter ? applyFilter(tasks, activeFilter.cond) : selectViewTasks(tasks, view);
     if (!query.trim()) return base;
     const q = query.trim().toLowerCase();
     return base.filter((task) => task.title.toLowerCase().includes(q) || task.notes.toLowerCase().includes(q));
-  }, [tasks, view, query]);
+  }, [tasks, view, query, activeFilter]);
 
   const groups = useMemo(
     () => groupTasks(filtered, view, useStore.getState().settings.lang, sort, group),
@@ -47,7 +51,9 @@ export const TaskListView = ({ view, query }: { view: View; query: string }) => 
   const aliveProjects = live(projects);
   const projectMap = useMemo(() => new Map(aliveProjects.map((p) => [p.id, p])), [aliveProjects]);
   const showProject =
-    view.type === 'tag' || (view.type === 'smart' && (view.id === 'all' || view.id === 'today' || view.id === 'next7'));
+    view.type === 'tag' ||
+    view.type === 'filter' ||
+    (view.type === 'smart' && (view.id === 'all' || view.id === 'today' || view.id === 'next7'));
 
   const isCompleted = view.type === 'smart' && view.id === 'completed';
   const isTrash = view.type === 'smart' && view.id === 'trash';

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { FocusSession, Habit, Project, Settings, Snapshot, Task, Toast, View } from './types';
+import type { FocusSession, Habit, Project, SavedFilter, Settings, Snapshot, Task, Toast, View } from './types';
 import { addDays, addMonths, fromKey, todayKey } from './lib/date';
 import { tr, type Key } from './i18n';
 import { mergeSnapshot } from './lib/merge';
@@ -22,6 +22,7 @@ const defaultSettings: Settings = {
   sound: true,
   sort: 'manual',
   group: 'none',
+  accent: 'indigo',
 };
 
 const seedProjects: Project[] = [
@@ -164,6 +165,7 @@ interface State {
   projects: Project[];
   habits: Habit[];
   sessions: FocusSession[];
+  filters: SavedFilter[];
   settings: Settings;
   view: View;
   selectedTaskId: string | null;
@@ -194,6 +196,10 @@ interface State {
   updateProject: (id: string, patch: Partial<Project>) => void;
   deleteProject: (id: string) => void;
 
+  addFilter: (input: Omit<SavedFilter, 'id' | 'updatedAt' | 'deletedAt' | 'createdAt'>) => string;
+  updateFilter: (id: string, patch: Partial<SavedFilter>) => void;
+  deleteFilter: (id: string) => void;
+
   addHabit: (name: string, color: string, icon: string, target: number) => string;
   updateHabit: (id: string, patch: Partial<Habit>) => void;
   deleteHabit: (id: string) => void;
@@ -217,6 +223,7 @@ const initial = () => ({
   projects: seedProjects,
   habits: seedHabits(),
   sessions: [] as FocusSession[],
+  filters: [] as SavedFilter[],
   settings: defaultSettings,
   view: { type: 'smart', id: 'today' } as View,
   selectedTaskId: null,
@@ -417,6 +424,28 @@ export const useStore = create<State>()(
           };
         }),
 
+      addFilter: (input) => {
+        const ts = now();
+        const id = uid();
+        set((s) => ({
+          filters: [...s.filters, { ...input, id, createdAt: ts, updatedAt: ts, deletedAt: null }],
+        }));
+        return id;
+      },
+
+      updateFilter: (id, patch) =>
+        set((s) => ({
+          filters: s.filters.map((f) => (f.id === id ? { ...f, ...patch, updatedAt: now() } : f)),
+        })),
+
+      deleteFilter: (id) => {
+        const ts = now();
+        set((s) => ({
+          filters: s.filters.map((f) => (f.id === id ? { ...f, deletedAt: ts, updatedAt: ts } : f)),
+          view: s.view.type === 'filter' && s.view.id === id ? { type: 'smart', id: 'all' } : s.view,
+        }));
+      },
+
       addHabit: (name, color, icon, target) => {
         const id = uid();
         set((s) => ({
@@ -496,6 +525,7 @@ export const useStore = create<State>()(
           projects: s.projects,
           habits: s.habits,
           sessions: s.sessions.slice(-2000),
+          filters: s.filters,
         };
       },
 
@@ -505,6 +535,7 @@ export const useStore = create<State>()(
           projects: [],
           habits: [],
           sessions: [],
+          filters: [],
           view: { type: 'smart', id: 'inbox' },
           selectedTaskId: null,
         });
@@ -518,6 +549,7 @@ export const useStore = create<State>()(
         projects: s.projects,
         habits: s.habits,
         sessions: s.sessions,
+        filters: s.filters,
         settings: s.settings,
         view: s.view,
         deviceId: s.deviceId,

@@ -74,6 +74,25 @@ export interface Settings {
   sound: boolean;
   sort: 'manual' | 'due' | 'priority' | 'created';
   group: 'none' | 'priority' | 'project' | 'due';
+  accent: 'indigo' | 'blue' | 'teal' | 'rose' | 'amber';
+}
+
+export interface FilterCond {
+  query?: string;
+  priority?: Priority[];
+  due?: 'any' | 'overdue' | 'today' | 'week' | 'month' | 'none';
+  projectId?: string;
+  tags?: string[];
+  status?: 'open' | 'done' | 'all';
+}
+
+export interface SavedFilter extends Syncable {
+  id: string;
+  name: string;
+  color: string;
+  icon: string;
+  cond: FilterCond;
+  createdAt: number;
 }
 
 export type SmartId =
@@ -93,7 +112,8 @@ export type SmartId =
 export type View =
   | { type: 'smart'; id: SmartId }
   | { type: 'project'; id: string }
-  | { type: 'tag'; id: string };
+  | { type: 'tag'; id: string }
+  | { type: 'filter'; id: string };
 
 export interface Snapshot {
   app: 'maham';
@@ -104,6 +124,7 @@ export interface Snapshot {
   projects: Project[];
   habits: Habit[];
   sessions: FocusSession[];
+  filters?: SavedFilter[];
 }
 
 export interface Toast {

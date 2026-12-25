@@ -18,6 +18,9 @@ import {
   X,
 } from 'lucide-react';
 import { INBOX, useStore, useT } from '../store';
+import { FilterDialog } from './FilterDialog';
+import { applyFilter, liveFilters } from '../lib/filters';
+import type { SavedFilter } from '../types';
 import { cn } from '../lib/utils';
 import { PROJECT_COLORS, PROJECT_ICONS } from '../lib/utils';
 import { live, tagCounts } from '../lib/select';
@@ -53,6 +56,8 @@ export const Sidebar = ({ open, onClose, onOpenSettings, onOpenSync }: Props) =>
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [editingFilter, setEditingFilter] = useState<SavedFilter | null>(null);
 
   const counts = useMemo(() => {
     const alive = live(tasks).filter((x) => !x.completed);
@@ -69,6 +74,9 @@ export const Sidebar = ({ open, onClose, onOpenSettings, onOpenSync }: Props) =>
   }, [tasks]);
 
   const tags = useMemo(() => tagCounts(tasks), [tasks]);
+  const savedFilters = useStore((s) => s.filters);
+  const activeFilters = useMemo(() => liveFilters(savedFilters), [savedFilters]);
+  const filterCount = (cond: SavedFilter['cond']) => applyFilter(tasks, cond).length;
   const activeProjects = useMemo(
     () => live(projects).sort((a, b) => a.order - b.order),
     [projects],
@@ -251,6 +259,48 @@ export const Sidebar = ({ open, onClose, onOpenSettings, onOpenSync }: Props) =>
         </div>
       )}
 
+      <div className="section">
+        <div className="section-head">
+          <span>{t('filters')}</span>
+          <button
+            className="icon-btn"
+            onClick={() => {
+              setEditingFilter(null);
+              setFilterOpen(true);
+            }}
+            aria-label={t('newFilter')}
+            type="button"
+          >
+            <Plus size={15} />
+          </button>
+        </div>
+        <div className="section-body">
+          {activeFilters.map((f) => (
+            <div key={f.id} className={cn('proj-row', isActive('filter', f.id) && 'is-active')}>
+              <button className="proj-main" onClick={() => go({ type: 'filter', id: f.id })} type="button">
+                <span className="proj-dot" style={{ background: f.color }}>
+                  <EntityIcon name={f.icon} size={12} />
+                </span>
+                <span className="proj-name">{f.name}</span>
+                {filterCount(f.cond) > 0 && <span className="nav-count">{filterCount(f.cond)}</span>}
+              </button>
+              <button
+                className="proj-more"
+                onClick={() => {
+                  setEditingFilter(f);
+                  setFilterOpen(true);
+                }}
+                aria-label={t('editFilter')}
+                type="button"
+              >
+                <Pencil size={14} />
+              </button>
+            </div>
+          ))}
+          {activeFilters.length === 0 && <p className="side-empty">{t('noFilters')}</p>}
+        </div>
+      </div>
+
       <div className="sidebar-spacer" />
 
       <div className="nav-block footer-nav">
@@ -273,6 +323,8 @@ export const Sidebar = ({ open, onClose, onOpenSettings, onOpenSync }: Props) =>
           <Settings2 size={17} />
         </button>
       </div>
+
+      <FilterDialog open={filterOpen} editing={editingFilter} onClose={() => setFilterOpen(false)} />
 
       <Modal open={creating} onClose={() => setCreating(false)} width={440}>
         <h2 className="modal-title">{t('addProject')}</h2>
