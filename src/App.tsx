@@ -1,0 +1,232 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useStore, useT } from './store';
+import { addDays, fmtDate, todayKey } from './lib/date';
+import { live } from './lib/select';
+import { isTyping } from './lib/utils';
+import { startSync } from './lib/sync';
+import { useReminders } from './hooks/useReminders';
+import { Sidebar } from './components/Sidebar';
+import { TopBar } from './components/TopBar';
+import { MobileNav } from './components/MobileNav';
+import { TaskListView } from './components/TaskListView';
+import { CalendarView } from './components/CalendarView';
+import { BoardView } from './components/BoardView';
+import { MatrixView } from './components/MatrixView';
+import { FocusView } from './components/FocusView';
+import { HabitsView } from './components/HabitsView';
+import { QuickAdd } from './components/QuickAdd';
+import { TaskEditor } from './components/TaskEditor';
+import { SearchPalette } from './components/SearchPalette';
+import { SettingsDialog } from './components/SettingsDialog';
+import { ShortcutsDialog } from './components/ShortcutsDialog';
+import { Toasts } from './components/Toasts';
+import { cn } from './lib/utils';
+
+export default function App() {
+  const t = useT();
+  const settings = useStore((s) => s.settings);
+  const view = useStore((s) => s.view);
+  const tasks = useStore((s) => s.tasks);
+  const projects = useStore((s) => s.projects);
+  const selectedId = useStore((s) => s.selectedTaskId);
+  const setView = useStore((s) => s.setView);
+  const selectTask = useStore((s) => s.selectTask);
+  const [navOpen, setNavOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsFocus, setSettingsFocus] = useState<string | null>(null);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+
+  useReminders();
+
+  useEffect(() => {
+    document.documentElement.lang = settings.lang;
+    document.documentElement.dir = settings.lang === 'ar' ? 'rtl' : 'ltr';
+    document.documentElement.dataset.theme = settings.theme;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    meta?.setAttribute('content', settings.theme === 'dark' ? '#0B0C0F' : '#F6F5F1');
+  }, [settings.lang, settings.theme]);
+
+  useEffect(() => {
+    startSync();
+    const params = new URLSearchParams(window.location.search);
+    const lang = params.get('lang');
+    const theme = params.get('theme');
+    const patch: Record<string, string> = {};
+    if (lang === 'ar' || lang === 'en') patch.lang = lang;
+    if (theme === 'light' || theme === 'dark') patch.theme = theme;
+    if (Object.keys(patch).length) useStore.getState().updateSettings(patch);
+    const v = params.get('view');
+    const smart = ['inbox', 'today', 'next7', 'all', 'completed', 'trash', 'calendar', 'board', 'matrix', 'focus', 'habits'];
+    if (v && smart.includes(v)) setView({ type: 'smart', id: v as never });
+    if (v === 'project' && params.get('project')) setView({ type: 'project', id: params.get('project')! });
+    if (v === 'tag' && params.get('tag')) setView({ type: 'tag', id: params.get('tag')! });
+    if (params.has('settings')) {
+      setSettingsFocus(params.get('settings') || null);
+      setSettingsOpen(true);
+    }
+  }, [setView]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((v) => !v);
+        return;
+      }
+      if (e.key === 'Escape') {
+        if (searchOpen) setSearchOpen(false);
+        else if (settingsOpen) setSettingsOpen(false);
+        else if (shortcutsOpen) setShortcutsOpen(false);
+        else if (navOpen) setNavOpen(false);
+        else if (useStore.getState().selectedTaskId) selectTask(null);
+        return;
+      }
+      if (isTyping(e.target) || mod || e.altKey) return;
+      if (searchOpen || settingsOpen) return;
+      switch (e.key.toLowerCase()) {
+        case 'q':
+          e.preventDefault();
+          window.dispatchEvent(new Event('maham:quickadd'));
+          break;
+        case 't':
+          setView({ type: 'smart', id: 'today' });
+          break;
+        case 'i':
+          setView({ type: 'smart', id: 'inbox' });
+          break;
+        case 'c':
+          setView({ type: 'smart', id: 'calendar' });
+          break;
+        case 'b':
+          setView({ type: 'smart', id: 'board' });
+          break;
+        case 'f':
+          setView({ type: 'smart', id: 'focus' });
+          break;
+        case 'h':
+          setView({ type: 'smart', id: 'habits' });
+          break;
+        case '/':
+          e.preventDefault();
+          setSearchOpen(true);
+          break;
+        case '?':
+          setShortcutsOpen(true);
+          break;
+        case 'm':
+          setView({ type: 'smart', id: 'matrix' });
+          break;
+        default:
+          break;
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [searchOpen, settingsOpen, shortcutsOpen, navOpen, selectTask, setView]);
+
+  const meta = useMemo(() => {
+    const alive = live(tasks);
+    const open = alive.filter((x) => !x.completed);
+    const today = todayKey();
+    if (view.type === 'project') {
+      const project = projects.find((p) => p.id === view.id);
+      const mine = alive.filter((x) => x.projectId === view.id);
+      return {
+        title: project?.name ?? t('projects'),
+        sub: t('projectSub', { n: mine.filter((x) => !x.completed).length, done: mine.filter((x) => x.completed).length }),
+      };
+    }
+    if (view.type === 'tag') {
+      return { title: `#${view.id}`, sub: t('tagSub', { tag: view.id }) };
+    }
+    switch (view.id) {
+      case 'inbox':
+        return { title: t('inbox'), sub: t('inboxSub', { n: open.filter((x) => !x.due).length }) };
+      case 'today':
+        return {
+          title: t('today'),
+          sub: `${fmtDate(today, settings.lang)} · ${t('todaySub', { n: open.filter((x) => !!x.due && x.due <= today).length })}`,
+        };
+      case 'next7':
+        return {
+          title: t('next7'),
+          sub: `${fmtDate(today, settings.lang, false)} — ${fmtDate(addDays(today, 6), settings.lang, false)}`,
+        };
+      case 'all':
+        return { title: t('all'), sub: t('nTasks', { n: open.length }) };
+      case 'completed':
+        return { title: t('completed'), sub: t('completedSub', { n: alive.filter((x) => x.completed).length }) };
+      case 'trash':
+        return { title: t('trash'), sub: t('nTasks', { n: tasks.filter((x) => x.deletedAt).length }) };
+      case 'calendar':
+        return { title: t('calendar') };
+      case 'board':
+        return { title: t('board'), sub: t('boardSub') };
+      case 'matrix':
+        return { title: t('matrix'), sub: t('matrixSub') };
+      case 'focus':
+        return { title: t('focusTitle'), sub: t('focusSub') };
+      case 'habits':
+        return { title: t('habitsTitle'), sub: t('habitsSub') };
+      default:
+        return { title: t('brand') };
+    }
+  }, [view, tasks, projects, settings.lang, t]);
+
+  const isList = view.type === 'project' || view.type === 'tag' || (view.type === 'smart' && ['inbox', 'today', 'next7', 'all', 'completed', 'trash'].includes(view.id));
+  const showQuickAdd = view.type !== 'smart' || !['calendar', 'board', 'matrix', 'focus', 'habits', 'trash', 'completed'].includes(view.id);
+
+  return (
+    <div className={cn('app', selectedId && 'has-detail', navOpen && 'nav-open')}>
+      <Sidebar
+        open={navOpen}
+        onClose={() => setNavOpen(false)}
+        onOpenSettings={() => {
+          setSettingsFocus(null);
+          setSettingsOpen(true);
+        }}
+        onOpenSync={() => {
+          setSettingsFocus('sync');
+          setSettingsOpen(true);
+        }}
+      />
+
+      <div className="workspace">
+        <TopBar
+          title={meta.title}
+          subtitle={meta.sub}
+          onMenu={() => setNavOpen(true)}
+          onSearch={() => setSearchOpen(true)}
+          onSettings={() => setSettingsOpen(true)}
+        />
+        <main className={cn('view', `view-${view.type === 'smart' ? view.id : view.type}`)}>
+          {view.type === 'smart' && view.id === 'calendar' && <CalendarView />}
+          {view.type === 'smart' && view.id === 'board' && <BoardView />}
+          {view.type === 'smart' && view.id === 'matrix' && <MatrixView />}
+          {view.type === 'smart' && view.id === 'focus' && <FocusView />}
+          {view.type === 'smart' && view.id === 'habits' && <HabitsView />}
+          {isList && <TaskListView view={view} query="" />}
+        </main>
+        {showQuickAdd && <QuickAdd />}
+      </div>
+
+      {selectedId && <TaskEditor />}
+      <MobileNav onMenu={() => setNavOpen(true)} />
+      {navOpen && <div className="scrim nav-scrim" onClick={() => setNavOpen(false)} />}
+      <SearchPalette open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <SettingsDialog
+        open={settingsOpen}
+        focus={settingsFocus}
+        onClose={() => {
+          setSettingsOpen(false);
+          setSettingsFocus(null);
+        }}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
+      />
+      <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+      <Toasts />
+    </div>
+  );
+}

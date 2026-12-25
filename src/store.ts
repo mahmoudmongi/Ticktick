@@ -1,0 +1,486 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import type { FocusSession, Habit, Project, Settings, Snapshot, Task, Toast, View } from './types';
+import { addDays, addMonths, fromKey, todayKey } from './lib/date';
+import { tr, type Key } from './i18n';
+import { mergeSnapshot } from './lib/merge';
+import { uid } from './lib/utils';
+
+export const INBOX = 'inbox';
+
+const now = () => Date.now();
+
+const defaultSettings: Settings = {
+  lang: 'ar',
+  theme: 'light',
+  weekStart: 6,
+  workMinutes: 25,
+  shortBreak: 5,
+  longBreak: 15,
+  rounds: 4,
+  sound: true,
+  sort: 'manual',
+};
+
+const seedProjects: Project[] = [
+  { id: 'p_work', name: 'العمل', color: '#2D50E6', icon: 'briefcase', order: 0, updatedAt: 1, deletedAt: null },
+  { id: 'p_personal', name: 'شخصي', color: '#12A594', icon: 'home', order: 1, updatedAt: 1, deletedAt: null },
+  { id: 'p_study', name: 'دراسة', color: '#8E4EC6', icon: 'book', order: 2, updatedAt: 1, deletedAt: null },
+  { id: 'p_shop', name: 'مشتريات', color: '#E9A23B', icon: 'cart', order: 3, updatedAt: 1, deletedAt: null },
+];
+
+const seedTasks = (): Task[] => {
+  const t = todayKey();
+  const base = now();
+  const mk = (partial: Partial<Task> & { title: string; projectId: string }): Task => ({
+    id: uid(),
+    updatedAt: base,
+    deletedAt: null,
+    notes: '',
+    createdAt: base,
+    due: null,
+    time: null,
+    priority: 0,
+    tags: [],
+    subtasks: [],
+    completed: false,
+    completedAt: null,
+    recurrence: 'none',
+    reminder: null,
+    estimate: 0,
+    ...partial,
+  });
+  return [
+    mk({
+      title: 'تجهيز عرض العميل النهائي',
+      projectId: 'p_work',
+      due: t,
+      time: '14:00',
+      priority: 3,
+      tags: ['عمل', 'عرض'],
+      notes: 'نراجع الأرقام قبل الاجتماع، ونضيف شريحة الخطة القادمة.',
+      subtasks: [
+        { id: uid(), title: 'تحديث أرقام الربع', done: true },
+        { id: uid(), title: 'تصميم الشرائح', done: true },
+        { id: uid(), title: 'تجهيز نسخة PDF', done: false },
+      ],
+      estimate: 2,
+      reminder: 30,
+    }),
+    mk({ title: 'مكالمة مع فريق التصميم', projectId: 'p_work', due: t, time: '11:30', priority: 2, tags: ['عمل'] }),
+    mk({ title: 'مراجعة تقرير المبيعات الشهري', projectId: 'p_work', due: addDays(t, 1), priority: 2, tags: ['تقارير'] }),
+    mk({
+      title: 'قراءة 20 صفحة',
+      projectId: 'p_study',
+      due: t,
+      time: '21:00',
+      priority: 1,
+      tags: ['قراءة'],
+      recurrence: 'daily',
+      estimate: 1,
+    }),
+    mk({ title: 'تمرين رياضي', projectId: 'p_personal', due: t, time: '07:00', priority: 2, tags: ['صحة'], recurrence: 'weekdays' }),
+    mk({
+      title: 'شراء مستلزمات البيت',
+      projectId: 'p_shop',
+      due: addDays(t, 2),
+      priority: 1,
+      subtasks: [
+        { id: uid(), title: 'لبن وزبادي', done: false },
+        { id: uid(), title: 'خضار', done: false },
+        { id: uid(), title: 'قهوة', done: false },
+      ],
+    }),
+    mk({ title: 'تسليم واجب الإحصاء', projectId: 'p_study', due: addDays(t, 3), priority: 3, tags: ['جامعة'] }),
+    mk({ title: 'تحديث السيرة الذاتية', projectId: 'p_personal', due: addDays(t, -2), priority: 2 }),
+    mk({ title: 'ترتيب مكتب العمل', projectId: 'p_work' }),
+    mk({ title: 'خطة الربع القادم', projectId: 'p_work', due: addDays(t, 5), priority: 1, notes: 'مراجعة الأهداف، توزيع الميزانية، مؤشرات الأداء.' }),
+    mk({ title: 'حجز تذاكر القطار', projectId: 'p_personal', completed: true, completedAt: base - 86_400_000 * 2, due: addDays(t, -3) }),
+    mk({ title: 'إرسال الفاتورة رقم 204', projectId: 'p_work', completed: true, completedAt: base - 86_400_000, due: addDays(t, -1) }),
+  ];
+};
+
+const seedHabits = (): Habit[] => {
+  const colors = ['#2D50E6', '#12A594', '#E9A23B', '#8E4EC6'];
+  const defs = [
+    { name: 'قراءة', icon: 'book-open', target: 6 },
+    { name: 'رياضة', icon: 'dumbbell', target: 4 },
+    { name: 'ماء 8 أكواب', icon: 'droplets', target: 7 },
+    { name: 'تأمل', icon: 'brain', target: 5 },
+  ];
+  const t = todayKey();
+  return defs.map((d, i) => {
+    const log: Record<string, number> = {};
+    for (let back = 1; back < 12; back++) {
+      if ((back * (i + 2)) % 5 !== 0) log[addDays(t, -back)] = 1;
+    }
+    if (i !== 3) log[t] = 1;
+    return {
+      id: uid(),
+      name: d.name,
+      color: colors[i],
+      icon: d.icon,
+      target: d.target,
+      log,
+      createdAt: now() - 86_400_000 * 30,
+      updatedAt: now(),
+      deletedAt: null,
+    };
+  });
+};
+
+const nextWeekdayOnly = (base: string) => {
+  let key = addDays(base, 1);
+  for (let i = 0; i < 7; i++) {
+    const day = fromKey(key).getDay();
+    if (day !== 0 && day !== 6) return key;
+    key = addDays(key, 1);
+  }
+  return key;
+};
+
+export const nextOccurrence = (task: Task): string => {
+  const base = task.due ?? todayKey();
+  switch (task.recurrence) {
+    case 'daily':
+      return addDays(base, 1);
+    case 'weekdays':
+      return nextWeekdayOnly(base);
+    case 'weekly':
+      return addDays(base, 7);
+    case 'monthly':
+      return addMonths(base, 1);
+    case 'yearly':
+      return addMonths(base, 12);
+    default:
+      return base;
+  }
+};
+
+interface State {
+  tasks: Task[];
+  projects: Project[];
+  habits: Habit[];
+  sessions: FocusSession[];
+  settings: Settings;
+  view: View;
+  selectedTaskId: string | null;
+  toasts: Toast[];
+  deviceId: string;
+  googleClientId: string;
+  googleEmail: string | null;
+  autoSync: boolean;
+  lastBackupAt: number | null;
+  syncState: 'idle' | 'syncing' | 'error' | 'ok';
+  syncError: string | null;
+
+  addTask: (input: Partial<Task> & { title: string }) => string;
+  updateTask: (id: string, patch: Partial<Task>) => void;
+  toggleTask: (id: string) => void;
+  deleteTask: (id: string) => void;
+  restoreTask: (id: string) => void;
+  destroyTask: (id: string) => void;
+  moveTaskToProject: (id: string, projectId: string) => void;
+  reorderTasks: (sourceId: string, targetId: string, before: boolean) => void;
+  clearCompleted: () => void;
+  emptyTrash: () => void;
+
+  addProject: (name: string, color: string, icon: string) => string;
+  updateProject: (id: string, patch: Partial<Project>) => void;
+  deleteProject: (id: string) => void;
+
+  addHabit: (name: string, color: string, icon: string, target: number) => string;
+  updateHabit: (id: string, patch: Partial<Habit>) => void;
+  deleteHabit: (id: string) => void;
+  toggleHabitDay: (id: string, dateKey: string) => void;
+
+  logSession: (minutes: number, taskId: string | null) => void;
+  updateSettings: (patch: Partial<Settings>) => void;
+  setView: (view: View) => void;
+  selectTask: (id: string | null) => void;
+  toast: (message: string, opts?: Omit<Toast, 'id' | 'message'>) => void;
+  dismissToast: (id: string) => void;
+
+  setSyncMeta: (patch: Partial<Pick<State, 'googleClientId' | 'googleEmail' | 'autoSync' | 'lastBackupAt' | 'syncState' | 'syncError'>>) => void;
+  applySnapshot: (snap: Snapshot) => void;
+  snapshot: () => Snapshot;
+  resetAll: () => void;
+}
+
+const initial = () => ({
+  tasks: seedTasks(),
+  projects: seedProjects,
+  habits: seedHabits(),
+  sessions: [] as FocusSession[],
+  settings: defaultSettings,
+  view: { type: 'smart', id: 'today' } as View,
+  selectedTaskId: null,
+  toasts: [],
+  deviceId: uid(),
+  googleClientId: (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) ?? '',
+  googleEmail: null,
+  autoSync: true,
+  lastBackupAt: null,
+  syncState: 'idle' as const,
+  syncError: null,
+});
+
+export const STORE_KEY = 'maham-store-v1';
+
+export const useStore = create<State>()(
+  persist(
+    (set, get) => ({
+      ...initial(),
+
+      addTask: (input) => {
+        const id = uid();
+        const ts = now();
+        const task: Task = {
+          id,
+          updatedAt: ts,
+          deletedAt: null,
+          projectId: input.projectId ?? INBOX,
+          title: input.title.trim(),
+          notes: input.notes ?? '',
+          createdAt: ts,
+          due: input.due ?? null,
+          time: input.time ?? null,
+          priority: input.priority ?? 0,
+          tags: input.tags ?? [],
+          subtasks: input.subtasks ?? [],
+          completed: false,
+          completedAt: null,
+          recurrence: input.recurrence ?? 'none',
+          reminder: input.reminder ?? null,
+          estimate: input.estimate ?? 0,
+        };
+        set((s) => ({ tasks: [task, ...s.tasks] }));
+        return id;
+      },
+
+      updateTask: (id, patch) =>
+        set((s) => ({
+          tasks: s.tasks.map((t) => (t.id === id ? { ...t, ...patch, updatedAt: now() } : t)),
+        })),
+
+      toggleTask: (id) => {
+        const task = get().tasks.find((t) => t.id === id);
+        if (!task) return;
+        const ts = now();
+        const completing = !task.completed;
+        set((s) => ({
+          tasks: s.tasks.map((t) =>
+            t.id === id
+              ? { ...t, completed: completing, completedAt: completing ? ts : null, updatedAt: ts }
+              : t,
+          ),
+        }));
+        if (completing && task.recurrence !== 'none') {
+          const nextDue = nextOccurrence(task);
+          const ts2 = now();
+          const clone: Task = {
+            ...task,
+            id: uid(),
+            due: nextDue,
+            completed: false,
+            completedAt: null,
+            createdAt: ts2,
+            updatedAt: ts2,
+            subtasks: task.subtasks.map((st) => ({ ...st, done: false })),
+          };
+          set((s) => ({ tasks: [clone, ...s.tasks] }));
+        }
+      },
+
+      deleteTask: (id) =>
+        set((s) => ({
+          tasks: s.tasks.map((t) => (t.id === id ? { ...t, deletedAt: now(), updatedAt: now() } : t)),
+          selectedTaskId: s.selectedTaskId === id ? null : s.selectedTaskId,
+        })),
+
+      restoreTask: (id) =>
+        set((s) => ({
+          tasks: s.tasks.map((t) => (t.id === id ? { ...t, deletedAt: null, updatedAt: now() } : t)),
+        })),
+
+      destroyTask: (id) =>
+        set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id), selectedTaskId: s.selectedTaskId === id ? null : s.selectedTaskId })),
+
+      moveTaskToProject: (id, projectId) => get().updateTask(id, { projectId }),
+
+      reorderTasks: (sourceId, targetId, before) =>
+        set((s) => {
+          if (sourceId === targetId) return s;
+          const arr = [...s.tasks];
+          const from = arr.findIndex((t) => t.id === sourceId);
+          if (from < 0) return s;
+          const [item] = arr.splice(from, 1);
+          let to = arr.findIndex((t) => t.id === targetId);
+          if (to < 0) to = arr.length;
+          else if (!before) to += 1;
+          arr.splice(to, 0, item);
+          return { tasks: arr };
+        }),
+
+      clearCompleted: () =>
+        set((s) => {
+          const ts = now();
+          return {
+            tasks: s.tasks.map((t) => (t.completed && !t.deletedAt ? { ...t, deletedAt: ts, updatedAt: ts } : t)),
+          };
+        }),
+
+      emptyTrash: () => set((s) => ({ tasks: s.tasks.filter((t) => !t.deletedAt) })),
+
+      addProject: (name, color, icon) => {
+        const id = uid();
+        set((s) => ({
+          projects: [
+            ...s.projects,
+            {
+              id,
+              name: name.trim(),
+              color,
+              icon,
+              order: s.projects.length,
+              updatedAt: now(),
+              deletedAt: null,
+            },
+          ],
+        }));
+        return id;
+      },
+
+      updateProject: (id, patch) =>
+        set((s) => ({
+          projects: s.projects.map((p) => (p.id === id ? { ...p, ...patch, updatedAt: now() } : p)),
+        })),
+
+      deleteProject: (id) =>
+        set((s) => {
+          const ts = now();
+          return {
+            projects: s.projects.map((p) => (p.id === id ? { ...p, deletedAt: ts, updatedAt: ts } : p)),
+            tasks: s.tasks.map((t) => (t.projectId === id ? { ...t, projectId: INBOX, updatedAt: ts } : t)),
+            view: s.view.type === 'project' && s.view.id === id ? { type: 'smart', id: 'inbox' } : s.view,
+          };
+        }),
+
+      addHabit: (name, color, icon, target) => {
+        const id = uid();
+        set((s) => ({
+          habits: [
+            ...s.habits,
+            {
+              id,
+              name: name.trim(),
+              color,
+              icon,
+              target,
+              log: {},
+              createdAt: now(),
+              updatedAt: now(),
+              deletedAt: null,
+            },
+          ],
+        }));
+        return id;
+      },
+
+      updateHabit: (id, patch) =>
+        set((s) => ({
+          habits: s.habits.map((h) => (h.id === id ? { ...h, ...patch, updatedAt: now() } : h)),
+        })),
+
+      deleteHabit: (id) =>
+        set((s) => ({
+          habits: s.habits.map((h) => (h.id === id ? { ...h, deletedAt: now(), updatedAt: now() } : h)),
+        })),
+
+      toggleHabitDay: (id, dateKey) =>
+        set((s) => ({
+          habits: s.habits.map((h) => {
+            if (h.id !== id) return h;
+            const log = { ...h.log };
+            if (log[dateKey]) delete log[dateKey];
+            else log[dateKey] = 1;
+            return { ...h, log, updatedAt: now() };
+          }),
+        })),
+
+      logSession: (minutes, taskId) =>
+        set((s) => ({
+          sessions: [...s.sessions, { id: uid(), start: now(), minutes, taskId }],
+        })),
+
+      updateSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
+
+      setView: (view) => set({ view, selectedTaskId: null }),
+
+      selectTask: (id) => set({ selectedTaskId: id }),
+
+      toast: (message, opts) => {
+        const id = uid();
+        set((s) => ({ toasts: [...s.toasts.slice(-2), { id, message, ...opts }] }));
+        setTimeout(() => {
+          set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
+        }, opts?.onAction ? 7000 : 3800);
+      },
+
+      dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+
+      setSyncMeta: (patch) => set(patch),
+
+      applySnapshot: (snap) =>
+        set((s) => mergeSnapshot(s, snap)),
+
+      snapshot: () => {
+        const s = get();
+        return {
+          app: 'maham',
+          version: 1,
+          savedAt: now(),
+          deviceId: s.deviceId,
+          tasks: s.tasks,
+          projects: s.projects,
+          habits: s.habits,
+          sessions: s.sessions.slice(-2000),
+        };
+      },
+
+      resetAll: () => {
+        set({
+          tasks: [],
+          projects: [],
+          habits: [],
+          sessions: [],
+          view: { type: 'smart', id: 'inbox' },
+          selectedTaskId: null,
+        });
+      },
+    }),
+    {
+      name: STORE_KEY,
+      version: 1,
+      partialize: (s) => ({
+        tasks: s.tasks,
+        projects: s.projects,
+        habits: s.habits,
+        sessions: s.sessions,
+        settings: s.settings,
+        view: s.view,
+        deviceId: s.deviceId,
+        googleClientId: s.googleClientId,
+        googleEmail: s.googleEmail,
+        autoSync: s.autoSync,
+        lastBackupAt: s.lastBackupAt,
+      }),
+    },
+  ),
+);
+
+export const useSettings = () => useStore((s) => s.settings);
+export const useT = () => {
+  const lang = useStore((s) => s.settings.lang);
+  return (key: Key, vars?: Record<string, string | number>) => tr(lang, key, vars);
+};

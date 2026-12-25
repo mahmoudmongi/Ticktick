@@ -1,0 +1,103 @@
+import { AuthError, readMain, writeDailyBackup, writeMain } from './drive';
+import { ensureToken } from './google';
+import { STORE_KEY, useStore } from '../store';
+
+let busy = false;
+let suspendUntil = 0;
+let timer: number | null = null;
+let started = false;
+
+const stats = () => {
+  const s = useStore.getState();
+  return { tasks: s.tasks.length, projects: s.projects.length, habits: s.habits.length };
+};
+
+export const syncNow = async (): Promise<void> => {
+  const state = useStore.getState();
+  if (!state.googleClientId) throw new Error('no-client-id');
+  if (!navigator.onLine) {
+    state.setSyncMeta({ syncState: 'error', syncError: 'offline' });
+    throw new Error('offline');
+  }
+  if (busy) return;
+  busy = true;
+  state.setSyncMeta({ syncState: 'syncing', syncError: null });
+  try {
+    const token = await ensureToken(state.googleClientId);
+    const remote = await readMain(token.accessToken);
+    if (remote) {
+      suspendUntil = Date.now() + 2000;
+      useStore.getState().applySnapshot(remote.snapshot);
+    }
+    const merged = useStore.getState().snapshot();
+    await writeMain(token.accessToken, merged);
+    await writeDailyBackup(token.accessToken, merged).catch(() => undefined);
+    useStore.getState().setSyncMeta({
+      syncState: 'ok',
+      syncError: null,
+      lastBackupAt: Date.now(),
+      googleEmail: token.email ?? useStore.getState().googleEmail,
+    });
+  } catch (err) {
+    const message =
+      err instanceof AuthError ? 'auth' : err instanceof Error ? err.message : 'unknown';
+    useStore.getState().setSyncMeta({ syncState: 'error', syncError: message });
+    throw err;
+  } finally {
+    busy = false;
+  }
+};
+
+export const scheduleSync = (delay = 6000) => {
+  const state = useStore.getState();
+  if (!state.autoSync || !state.googleClientId) return;
+  if (Date.now() < suspendUntil) return;
+  if (timer) window.clearTimeout(timer);
+  timer = window.setTimeout(() => {
+    timer = null;
+    syncNow().catch(() => undefined);
+  }, delay);
+};
+
+export const connectGoogle = async (clientId: string) => {
+  useStore.getState().setSyncMeta({ googleClientId: clientId });
+  await syncNow();
+};
+
+export const startSync = () => {
+  if (started) return;
+  started = true;
+  useStore.subscribe((state, prev) => {
+    if (state.tasks !== prev.tasks || state.projects !== prev.projects || state.habits !== prev.habits) {
+      scheduleSync();
+    }
+  });
+  const rehydrate = () => {
+    useStore.persist.rehydrate()?.catch(() => undefined);
+  };
+  window.addEventListener('storage', (event) => {
+    if (event.key === STORE_KEY) rehydrate();
+  });
+  const poke = () => {
+    rehydrate();
+    scheduleSync(1500);
+  };
+  window.addEventListener('focus', poke);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') poke();
+  });
+  window.setInterval(() => scheduleSync(0), 120_000);
+  const state = useStore.getState();
+  if (state.googleClientId && state.autoSync) {
+    window.setTimeout(() => {
+      if (!navigator.onLine) return;
+      syncNow().catch(() => undefined);
+    }, 2000);
+  }
+  window.addEventListener('online', poke);
+};
+
+export const syncSummary = () => {
+  const s = useStore.getState();
+  return { device: s.deviceId, ...stats(), lastBackupAt: s.lastBackupAt, state: s.syncState };
+};

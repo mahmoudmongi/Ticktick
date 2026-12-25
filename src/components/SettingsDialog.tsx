@@ -1,0 +1,466 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  CloudDownload,
+  CloudUpload,
+  Download,
+  Copy,
+  ExternalLink,
+  HardDriveDownload,
+  Keyboard,
+  LogOut,
+  RefreshCw,
+  Upload,
+} from 'lucide-react';
+import { useStore, useT } from '../store';
+import { connectGoogle, syncNow } from '../lib/sync';
+import { ensureToken, forgetToken } from '../lib/google';
+import { listBackups, restoreBackup, type DriveFile } from '../lib/drive';
+import { downloadFile } from '../lib/utils';
+import { cn } from '../lib/utils';
+import { ConfirmDialog, Modal, Segmented } from './ui';
+import { todayKey } from '../lib/date';
+import { useInstall } from '../hooks/useInstall';
+import { promptInstall } from '../lib/pwa';
+
+export const SettingsDialog = ({
+  open,
+  focus = null,
+  onClose,
+  onOpenShortcuts,
+}: {
+  open: boolean;
+  focus?: string | null;
+  onClose: () => void;
+  onOpenShortcuts: () => void;
+}) => {
+  const t = useT();
+  const lang = useStore((s) => s.settings.lang);
+  const theme = useStore((s) => s.settings.theme);
+  const settings = useStore((s) => s.settings);
+  const updateSettings = useStore((s) => s.updateSettings);
+  const storedClientId = useStore((s) => s.googleClientId);
+  const googleEmail = useStore((s) => s.googleEmail);
+  const lastBackupAt = useStore((s) => s.lastBackupAt);
+  const autoSync = useStore((s) => s.autoSync);
+  const syncState = useStore((s) => s.syncState);
+  const syncError = useStore((s) => s.syncError);
+  const setSyncMeta = useStore((s) => s.setSyncMeta);
+  const snapshot = useStore((s) => s.snapshot);
+  const applySnapshot = useStore((s) => s.applySnapshot);
+  const resetAll = useStore((s) => s.resetAll);
+  const toast = useStore((s) => s.toast);
+
+  const [clientId, setClientId] = useState(storedClientId);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [backups, setBackups] = useState<DriveFile[]>([]);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const { available, installed } = useInstall();
+  const origin = window.location.origin;
+
+  useEffect(() => {
+    if (!open || !focus) return;
+    const target = focus === 'sync' ? '.sync-section' : `.set-section[data-key="${focus}"]`;
+    const timer = window.setTimeout(() => {
+      document.querySelector(`.modal ${target}`)?.scrollIntoView({ block: 'start' });
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [open, focus]);
+  const [perm, setPerm] = useState<NotificationPermission>(
+    typeof Notification === 'undefined' ? 'denied' : Notification.permission,
+  );
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const activeClientId = storedClientId || clientId.trim();
+
+  const refreshBackups = async (id = activeClientId) => {
+    if (!id) return;
+    try {
+      const token = await ensureToken(id);
+      setBackups(await listBackups(token.accessToken));
+    } catch {
+      /* silent */
+    }
+  };
+
+  useEffect(() => {
+    if (open && googleEmail) refreshBackups();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, googleEmail]);
+
+  const connect = async () => {
+    if (!clientId.trim()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await connectGoogle(clientId.trim());
+      toast(t('syncedToast'), { tone: 'success' });
+      await refreshBackups(clientId.trim());
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'error';
+      setError(message === 'no-client-id' ? t('clientIdLabel') : message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const backupNow = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await syncNow();
+      toast(t('syncedToast'), { tone: 'success' });
+      await refreshBackups();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const restore = async (file: DriveFile) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const token = await ensureToken(activeClientId);
+      const snap = await restoreBackup(token.accessToken, file.id);
+      if (!snap) throw new Error(t('importError'));
+      applySnapshot(snap);
+      toast(t('importedToast'), { tone: 'success' });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const disconnect = () => {
+    forgetToken();
+    setSyncMeta({ googleEmail: null, syncState: 'idle', lastBackupAt: null });
+    setBackups([]);
+  };
+
+  const importFile = async (file?: File | null) => {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (parsed?.app !== 'maham') throw new Error('invalid');
+      applySnapshot(parsed);
+      toast(t('importedToast'), { tone: 'success' });
+    } catch {
+      toast(t('importError'), { tone: 'danger' });
+    }
+  };
+
+  const fmtWhen = (value: number | null) =>
+    value ? new Date(value).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : t('never');
+
+  return (
+    <>
+      <Modal open={open} onClose={onClose} width={640} className="settings">
+        <h2 className="modal-title">{t('settingsTitle')}</h2>
+        <div className="settings-scroll">
+          <section className="set-section">
+            <h3>{t('language')}</h3>
+            <Segmented
+              value={lang}
+              onChange={(v) => updateSettings({ lang: v })}
+              options={[
+                { value: 'ar', label: 'العربية' },
+                { value: 'en', label: 'English' },
+              ]}
+            />
+          </section>
+
+          <section className="set-section">
+            <h3>{t('theme')}</h3>
+            <Segmented
+              value={theme}
+              onChange={(v) => updateSettings({ theme: v })}
+              options={[
+                { value: 'light', label: t('light') },
+                { value: 'dark', label: t('dark') },
+              ]}
+            />
+          </section>
+
+          <section className="set-section">
+            <h3>{t('weekStart')}</h3>
+            <Segmented
+              value={String(settings.weekStart)}
+              onChange={(v) => updateSettings({ weekStart: v === '6' ? 6 : 0 })}
+              options={[
+                { value: '6', label: t('saturday') },
+                { value: '0', label: t('sunday') },
+              ]}
+            />
+          </section>
+
+          <section className="set-section">
+            <h3>{t('pomodoro')}</h3>
+            <div className="set-grid">
+              <label className="field">
+                <span className="field-label">{t('workLength')}</span>
+                <input
+                  type="number"
+                  min={5}
+                  max={90}
+                  className="input"
+                  value={settings.workMinutes}
+                  onChange={(e) => updateSettings({ workMinutes: Math.max(1, Number(e.target.value) || 25) })}
+                />
+              </label>
+              <label className="field">
+                <span className="field-label">{t('shortBreakLength')}</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={30}
+                  className="input"
+                  value={settings.shortBreak}
+                  onChange={(e) => updateSettings({ shortBreak: Math.max(1, Number(e.target.value) || 5) })}
+                />
+              </label>
+              <label className="field">
+                <span className="field-label">{t('longBreakLength')}</span>
+                <input
+                  type="number"
+                  min={5}
+                  max={60}
+                  className="input"
+                  value={settings.longBreak}
+                  onChange={(e) => updateSettings({ longBreak: Math.max(1, Number(e.target.value) || 15) })}
+                />
+              </label>
+              <label className="field">
+                <span className="field-label">{t('roundsLabel')}</span>
+                <input
+                  type="number"
+                  min={2}
+                  max={8}
+                  className="input"
+                  value={settings.rounds}
+                  onChange={(e) => updateSettings({ rounds: Math.max(2, Number(e.target.value) || 4) })}
+                />
+              </label>
+            </div>
+            <label className="switch">
+              <input
+                type="checkbox"
+                checked={settings.sound}
+                onChange={(e) => updateSettings({ sound: e.target.checked })}
+              />
+              <span className="track" />
+              <span>{t('sounds')}</span>
+            </label>
+          </section>
+
+          <section className="set-section">
+            <h3>{t('notifications')}</h3>
+            <p className="set-note">
+              {perm === 'granted' ? t('notifGranted') : perm === 'denied' ? t('notifDenied') : t('notifAsk')}
+            </p>
+            {perm === 'default' && (
+              <button
+                className="btn btn-ghost sm"
+                type="button"
+                onClick={async () => {
+                  const result = await Notification.requestPermission();
+                  setPerm(result);
+                }}
+              >
+                {t('enableNotifications')}
+              </button>
+            )}
+          </section>
+
+          <section className="set-section sync-section">
+            <h3>
+              {t('syncTitle')} <span className={cn('dot', syncState === 'ok' && 'ok', syncState === 'error' && 'err', syncState === 'syncing' && 'pulse')} />
+            </h3>
+            <p className="set-note">{t('syncExplain')}</p>
+
+            {googleEmail ? (
+              <div className="account-row">
+                <div className="account-info">
+                  <span className="avatar">G</span>
+                  <div>
+                    <strong>{googleEmail}</strong>
+                    <span>{t('lastBackup')}: {fmtWhen(lastBackupAt)}</span>
+                  </div>
+                </div>
+                <button className="btn btn-ghost sm" onClick={disconnect} type="button">
+                  <LogOut size={14} /> {t('disconnect')}
+                </button>
+              </div>
+            ) : (
+              <>
+                <label className="field">
+                  <span className="field-label">{t('clientIdLabel')}</span>
+                  <input
+                    className="input"
+                    value={clientId}
+                    placeholder="xxxxxxxx.apps.googleusercontent.com"
+                    onChange={(e) => setClientId(e.target.value)}
+                    dir="ltr"
+                  />
+                </label>
+                <p className="set-hint">{t('clientIdHelp')}</p>
+                <div className="origin-row">
+                  <div>
+                    <span className="field-label">{t('originLabel')}</span>
+                    <code dir="ltr">{origin}</code>
+                  </div>
+                  <button
+                    className="btn btn-ghost sm"
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(origin);
+                        toast(t('originCopied'), { tone: 'info' });
+                      } catch {
+                        /* clipboard can be blocked outside a secure context */
+                      }
+                    }}
+                  >
+                    <Copy size={13} /> {t('copy')}
+                  </button>
+                </div>
+                <div className="set-actions">
+                  <a
+                    className="btn btn-ghost sm"
+                    href="https://console.cloud.google.com/auth/overview/personal"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <ExternalLink size={14} /> {t('openGoogleConsole')}
+                  </a>
+                  <a
+                    className="btn btn-ghost sm"
+                    href="https://console.cloud.google.com/apis/library/drive.googleapis.com"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <ExternalLink size={14} /> {t('enableDriveApi')}
+                  </a>
+                </div>
+                <button className="btn btn-primary" onClick={connect} disabled={busy || !clientId.trim()} type="button">
+                  {busy ? <RefreshCw size={15} className="spin" /> : <CloudUpload size={15} />}
+                  {t('googleConnect')}
+                </button>
+              </>
+            )}
+
+            {googleEmail && (
+              <>
+                <label className="switch">
+                  <input type="checkbox" checked={autoSync} onChange={(e) => setSyncMeta({ autoSync: e.target.checked })} />
+                  <span className="track" />
+                  <span>{t('autoSync')}</span>
+                </label>
+                <div className="set-actions">
+                  <button className="btn btn-primary sm" onClick={backupNow} disabled={busy} type="button">
+                    {busy ? <RefreshCw size={14} className="spin" /> : <CloudUpload size={14} />}
+                    {t('backupNow')}
+                  </button>
+                </div>
+                <div className="backup-list">
+                  <div className="backup-head">
+                    <span>{t('backupsTitle')}</span>
+                    <button className="icon-btn sm" onClick={() => refreshBackups()} type="button" aria-label="refresh">
+                      <RefreshCw size={13} />
+                    </button>
+                  </div>
+                  {backups.length === 0 && <p className="set-hint">{t('noBackups')}</p>}
+                  {backups.slice(0, 6).map((file) => (
+                    <div key={file.id} className="backup-row">
+                      <CloudDownload size={14} />
+                      <span className="backup-name">{file.name.replace('maham-history-', '').replace('.json', '')}</span>
+                      <span className="backup-when">
+                        {file.modifiedTime
+                          ? new Date(file.modifiedTime).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB')
+                          : ''}
+                      </span>
+                      <button className="btn btn-ghost sm" onClick={() => restore(file)} type="button">
+                        {t('restore')}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+            {error && <p className="set-error">{error}</p>}
+            {syncError && !error && <p className="set-error">{syncError === 'auth' ? t('syncAuthError') : syncError}</p>}
+          </section>
+
+          <section className="set-section">
+            <h3>{t('dataTitle')}</h3>
+            <div className="set-actions">
+              <button
+                className="btn btn-ghost sm"
+                type="button"
+                onClick={() => downloadFile(`maham-${todayKey()}.json`, JSON.stringify(snapshot(), null, 2))}
+              >
+                <Download size={14} /> {t('exportData')}
+              </button>
+              <button className="btn btn-ghost sm" type="button" onClick={() => fileRef.current?.click()}>
+                <Upload size={14} /> {t('importData')}
+              </button>
+              <button className="btn btn-ghost sm danger" type="button" onClick={() => setConfirmReset(true)}>
+                <HardDriveDownload size={14} /> {t('resetData')}
+              </button>
+            </div>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="application/json"
+              hidden
+              onChange={(e) => {
+                importFile(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
+            <p className="set-hint">{t('deviceLabel')}: <code dir="ltr">{useStore.getState().deviceId.slice(0, 8)}</code></p>
+          </section>
+
+          <section className="set-section app-section">
+            <h3>{t('appTitle')}</h3>
+            {installed ? (
+              <p className="set-note">{t('installedNote')}</p>
+            ) : available ? (
+              <>
+                <p className="set-note">{t('installHint')}</p>
+                <button className="btn btn-primary sm" type="button" onClick={() => promptInstall()}>
+                  <Download size={14} /> {t('installApp')}
+                </button>
+              </>
+            ) : (
+              <p className="set-note">{t('installManual')}</p>
+            )}
+          </section>
+
+          <section className="set-section">
+            <button className="btn btn-ghost sm" onClick={onOpenShortcuts} type="button">
+              <Keyboard size={14} /> {t('shortcutsTitle')}
+            </button>
+          </section>
+        </div>
+      </Modal>
+
+      <ConfirmDialog
+        open={confirmReset}
+        title={t('resetData')}
+        message={t('resetConfirm')}
+        confirmLabel={t('resetYes')}
+        cancelLabel={t('cancel')}
+        danger
+        onConfirm={() => {
+          resetAll();
+          toast(t('resetToast'), { tone: 'danger' });
+        }}
+        onClose={() => setConfirmReset(false)}
+      />
+    </>
+  );
+};
