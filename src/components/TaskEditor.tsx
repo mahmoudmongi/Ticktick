@@ -13,6 +13,9 @@ import {
   Trash2,
   X,
   Copy,
+  ExternalLink,
+  Link2,
+  FilePlus2,
 } from 'lucide-react';
 import { INBOX, useStore, useT } from '../store';
 import type { Priority, Recurrence, RepeatUnit } from '../types';
@@ -20,6 +23,7 @@ import { live } from '../lib/select';
 import { cn, PRIORITY_META, uid } from '../lib/utils';
 import { allDayNames, fmtDateLong, todayKey } from '../lib/date';
 import { REMINDER_CHOICES, reminderLabel as labelFor, taskReminders } from '../lib/reminders';
+import { withScheme } from '../lib/links';
 
 const REPEATS: Recurrence[] = ['none', 'daily', 'weekdays', 'weekly', 'monthly', 'yearly', 'custom'];
 
@@ -33,6 +37,7 @@ export const TaskEditor = () => {
   const toggleTask = useStore((s) => s.toggleTask);
   const deleteTask = useStore((s) => s.deleteTask);
   const duplicateTask = useStore((s) => s.duplicateTask);
+  const addTemplate = useStore((s) => s.addTemplate);
   const restoreTask = useStore((s) => s.restoreTask);
   const selectTask = useStore((s) => s.selectTask);
   const toast = useStore((s) => s.toast);
@@ -163,6 +168,39 @@ export const TaskEditor = () => {
                   <X size={13} />
                 </button>
               )}
+            </div>
+          </div>
+
+          <div className="attr-row">
+            <span className="attr-icon">
+              <CalendarDays size={16} />
+            </span>
+            <span className="attr-label">{t('startLabel')}</span>
+            <div className="attr-control">
+              <input
+                type="date"
+                className="input date"
+                value={task.start ?? ''}
+                max={task.due ?? undefined}
+                onChange={(e) => {
+                  const start = e.target.value || null;
+                  patch({ start, due: start && task.due && start > task.due ? start : task.due });
+                }}
+              />
+              {task.start && (
+                <button className="icon-btn sm" onClick={() => patch({ start: null })} type="button" title={t('clearStart')}>
+                  <X size={13} />
+                </button>
+              )}
+              <input
+                type="number"
+                className="input duration"
+                min={0}
+                step={5}
+                placeholder={t('durationLabel')}
+                value={task.duration ?? ''}
+                onChange={(e) => patch({ duration: Math.max(0, Number(e.target.value) || 0) })}
+              />
             </div>
           </div>
 
@@ -358,6 +396,56 @@ export const TaskEditor = () => {
 
         <div className="block">
           <div className="block-head">
+            <Link2 size={14} />
+            <span>{t('linksLabel')}</span>
+          </div>
+          <ul className="link-list">
+            {(task.links ?? []).map((link) => (
+              <li key={link.id}>
+                <input
+                  className="link-title"
+                  value={link.title}
+                  placeholder={t('linkTitle')}
+                  onChange={(e) =>
+                    patch({ links: (task.links ?? []).map((l) => (l.id === link.id ? { ...l, title: e.target.value } : l)) })
+                  }
+                />
+                <input
+                  className="link-url"
+                  value={link.url}
+                  placeholder={t('linkUrl')}
+                  dir="ltr"
+                  onChange={(e) =>
+                    patch({ links: (task.links ?? []).map((l) => (l.id === link.id ? { ...l, url: e.target.value } : l)) })
+                  }
+                />
+                {link.url.trim() && (
+                  <a className="icon-btn sm" href={withScheme(link.url)} target="_blank" rel="noreferrer" title={t('openLink')}>
+                    <ExternalLink size={13} />
+                  </a>
+                )}
+                <button
+                  className="icon-btn sm danger"
+                  type="button"
+                  aria-label={t('delete')}
+                  onClick={() => patch({ links: (task.links ?? []).filter((l) => l.id !== link.id) })}
+                >
+                  <X size={13} />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <button
+            className="btn btn-ghost sm"
+            type="button"
+            onClick={() => patch({ links: [...(task.links ?? []), { id: uid(), title: '', url: '' }] })}
+          >
+            <Plus size={13} /> {t('addLink')}
+          </button>
+        </div>
+
+        <div className="block">
+          <div className="block-head">
             <ListChecks size={14} />
             <span>{t('subtasksLabel')}</span>
             {task.subtasks.length > 0 && (
@@ -429,6 +517,27 @@ export const TaskEditor = () => {
           }}
         >
           <Copy size={14} /> {t('duplicate')}
+        </button>
+        <button
+          className="btn btn-ghost sm"
+          type="button"
+          onClick={() => {
+            addTemplate({
+              name: task.title.trim().slice(0, 60) || t('templates'),
+              title: task.title,
+              notes: task.notes,
+              priority: task.priority,
+              tags: task.tags,
+              subtasks: task.subtasks.map((st) => st.title),
+              estimate: task.estimate,
+              projectId: task.projectId,
+              recurrence: task.recurrence,
+              links: (task.links ?? []).map((l) => ({ title: l.title, url: l.url })),
+            });
+            toast(t('templateSaved'), { tone: 'success' });
+          }}
+        >
+          <FilePlus2 size={14} /> {t('saveTemplate')}
         </button>
         <button
           className="btn btn-ghost sm danger"

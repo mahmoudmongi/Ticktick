@@ -1,9 +1,22 @@
 import type { DragEvent } from 'react';
-import { AlignLeft, Bell, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, ListChecks, Repeat, RotateCcw, Trash2 } from 'lucide-react';
+import {
+  AlignLeft,
+  Bell,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Link2,
+  ListChecks,
+  Repeat,
+  RotateCcw,
+  Trash2,
+} from 'lucide-react';
 import type { Project, Task } from '../types';
 import { useStore, useT } from '../store';
 import { cn, PRIORITY_META } from '../lib/utils';
-import { fmtTime, relativeDay, todayKey } from '../lib/date';
+import { fmtTime, relativeDay, shortDate, todayKey } from '../lib/date';
 import { isOverdue } from '../lib/select';
 
 interface Props {
@@ -126,6 +139,9 @@ export const TaskRow = ({
         <div className="task-meta">
           {task.due && (
             <span className={cn('chip date', overdue && 'danger', task.due === todayKey() && 'today')}>
+              {task.start && task.start !== task.due && (
+                <span className="chip-range">{shortDate(task.start, lang)} ← </span>
+              )}
               {relativeDay(task.due, lang)}
             </span>
           )}
@@ -152,6 +168,11 @@ export const TaskRow = ({
           {task.notes && !total && (
             <span className="chip subtle">
               <AlignLeft size={11} />
+            </span>
+          )}
+          {(task.links?.length ?? 0) > 0 && (
+            <span className="chip subtle">
+              <Link2 size={11} /> {task.links!.length}
             </span>
           )}
           {task.tags.map((tag) => (

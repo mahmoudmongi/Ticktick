@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { FocusSession, Habit, Project, SavedFilter, Settings, Snapshot, Task, Toast, View } from './types';
+import type { FocusSession, Habit, Project, SavedFilter, Settings, Snapshot, Task, TaskTemplate, Toast, View } from './types';
 import { addDays, todayKey } from './lib/date';
 import { tr, type Key } from './i18n';
 import { mergeSnapshot } from './lib/merge';
@@ -144,6 +144,7 @@ interface State {
   habits: Habit[];
   sessions: FocusSession[];
   filters: SavedFilter[];
+  templates: TaskTemplate[];
   settings: Settings;
   view: View;
   selectedTaskId: string | null;
@@ -180,6 +181,9 @@ interface State {
   updateFilter: (id: string, patch: Partial<SavedFilter>) => void;
   deleteFilter: (id: string) => void;
 
+  addTemplate: (input: Omit<TaskTemplate, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'>) => string;
+  deleteTemplate: (id: string) => void;
+
   addHabit: (name: string, color: string, icon: string, target: number) => string;
   updateHabit: (id: string, patch: Partial<Habit>) => void;
   deleteHabit: (id: string) => void;
@@ -204,6 +208,7 @@ const initial = () => ({
   habits: seedHabits(),
   sessions: [] as FocusSession[],
   filters: [] as SavedFilter[],
+  templates: [] as TaskTemplate[],
   settings: defaultSettings,
   view: { type: 'smart', id: 'today' } as View,
   selectedTaskId: null,
@@ -433,6 +438,22 @@ export const useStore = create<State>()(
           };
         }),
 
+      addTemplate: (input) => {
+        const ts = now();
+        const id = uid();
+        set((s) => ({
+          templates: [...s.templates, { ...input, id, createdAt: ts, updatedAt: ts, deletedAt: null }],
+        }));
+        return id;
+      },
+
+      deleteTemplate: (id) => {
+        const ts = now();
+        set((s) => ({
+          templates: s.templates.map((x) => (x.id === id ? { ...x, deletedAt: ts, updatedAt: ts } : x)),
+        }));
+      },
+
       addFilter: (input) => {
         const ts = now();
         const id = uid();
@@ -535,6 +556,7 @@ export const useStore = create<State>()(
           habits: s.habits,
           sessions: s.sessions.slice(-2000),
           filters: s.filters,
+          templates: s.templates,
         };
       },
 
@@ -545,6 +567,7 @@ export const useStore = create<State>()(
           habits: [],
           sessions: [],
           filters: [],
+          templates: [],
           view: { type: 'smart', id: 'inbox' },
           selectedTaskId: null,
         });
@@ -559,6 +582,7 @@ export const useStore = create<State>()(
         habits: s.habits,
         sessions: s.sessions,
         filters: s.filters,
+        templates: s.templates,
         settings: s.settings,
         view: s.view,
         deviceId: s.deviceId,

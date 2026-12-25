@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDownUp, CheckSquare, Layers, Sparkles, Trash2, X } from 'lucide-react';
+import { ArrowDownUp, CheckSquare, FilePlus2, Layers, Sparkles, Trash2, X } from 'lucide-react';
 import { useStore, useT } from '../store';
 import type { Priority, Settings, View } from '../types';
 import { groupTasks, live, selectViewTasks } from '../lib/select';
 import { applyFilter } from '../lib/filters';
+import { TemplateDialog } from './TemplateDialog';
 import { isTyping } from '../lib/utils';
 import { cn, PRIORITY_META } from '../lib/utils';
 import { TaskRow } from './TaskRow';
@@ -52,6 +53,7 @@ export const TaskListView = ({ view, query }: { view: View; query: string }) => 
   const flat = useMemo(() => groups.flatMap((g) => g.tasks), [groups]);
   const [focusIdx, setFocusIdx] = useState(-1);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [tplOpen, setTplOpen] = useState(false);
   const toggleExpand = (id: string) =>
     setExpanded((cur) => {
       const next = new Set(cur);
@@ -236,6 +238,15 @@ export const TaskListView = ({ view, query }: { view: View; query: string }) => 
             ))}
           </select>
           <button
+            className="icon-btn"
+            onClick={() => setTplOpen(true)}
+            title={t('templates')}
+            aria-label={t('templates')}
+            type="button"
+          >
+            <FilePlus2 size={15} />
+          </button>
+          <button
             className={cn('icon-btn', selectMode && 'is-active')}
             onClick={() => (selectMode ? exitSelect() : setSelectMode(true))}
             title={t('selectMode')}
@@ -313,6 +324,8 @@ export const TaskListView = ({ view, query }: { view: View; query: string }) => 
           </div>
         </section>
       ))}
+
+      <TemplateDialog open={tplOpen} onClose={() => setTplOpen(false)} />
 
       {selectMode && (
         <div className="bulk-bar">

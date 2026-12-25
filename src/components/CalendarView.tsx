@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useStore, useT } from '../store';
 import type { Task } from '../types';
-import { addDays, allDayNames, fmtDate, fmtTime, monthMatrix, monthName, relativeDay, startOfWeek, todayKey } from '../lib/date';
+import { addDays, allDayNames, fmtDate, fmtTime, monthMatrix, monthName, relativeDay, startOfWeek, taskDays, todayKey } from '../lib/date';
 import { cn, PRIORITY_META } from '../lib/utils';
 import { live } from '../lib/select';
 import { Segmented } from './ui';
@@ -36,10 +36,11 @@ export const CalendarView = () => {
   const byDay = useMemo(() => {
     const map = new Map<string, Task[]>();
     for (const task of live(tasks)) {
-      if (!task.due) continue;
-      const list = map.get(task.due) ?? [];
-      list.push(task);
-      map.set(task.due, list);
+      for (const key of taskDays(task)) {
+        const list = map.get(key) ?? [];
+        list.push(task);
+        map.set(key, list);
+      }
     }
     for (const list of map.values()) list.sort((a, b) => (a.time ?? '99:99').localeCompare(b.time ?? '99:99'));
     return map;

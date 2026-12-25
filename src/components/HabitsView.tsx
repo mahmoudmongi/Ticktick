@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, Flame, Plus, Trash2 } from 'lucide-react';
+import { Check, Flame, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useStore, useT } from '../store';
 import { cn, HABIT_COLORS, HABIT_ICONS } from '../lib/utils';
 import { allDayNames, todayKey } from '../lib/date';
@@ -14,6 +14,7 @@ export const HabitsView = () => {
   const addHabit = useStore((s) => s.addHabit);
   const deleteHabit = useStore((s) => s.deleteHabit);
   const toggleHabitDay = useStore((s) => s.toggleHabitDay);
+  const updateHabit = useStore((s) => s.updateHabit);
   const toast = useStore((s) => s.toast);
 
   const [creating, setCreating] = useState(false);
@@ -22,6 +23,7 @@ export const HabitsView = () => {
   const [icon, setIcon] = useState(HABIT_ICONS[0]);
   const [target, setTarget] = useState(5);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const alive = useMemo(() => live(habits), [habits]);
   const dayLetters = useMemo(() => {
@@ -31,16 +33,37 @@ export const HabitsView = () => {
 
   const submit = () => {
     if (!name.trim()) return;
-    addHabit(name, color, icon, target);
+    if (editingId) {
+      updateHabit(editingId, { name: name.trim(), color, icon, target });
+      toast(t('savedToast'), { tone: 'success' });
+    } else {
+      addHabit(name, color, icon, target);
+      toast(t('addedToast'), { tone: 'success' });
+    }
     setName('');
     setCreating(false);
-    toast(t('addedToast'), { tone: 'success' });
+    setEditingId(null);
+  };
+
+  const openEditor = (habit: (typeof alive)[number] | null) => {
+    setEditingId(habit?.id ?? null);
+    setName(habit?.name ?? '');
+    setColor(habit?.color ?? HABIT_COLORS[0]);
+    setIcon(habit?.icon ?? HABIT_ICONS[0]);
+    setTarget(habit?.target ?? 5);
+    setCreating(true);
+  };
+
+  const setNote = (id: string, note: string) => {
+    const habit = alive.find((h) => h.id === id);
+    if (!habit) return;
+    updateHabit(id, { notes: { ...(habit.notes ?? {}), [todayKey()]: note } });
   };
 
   return (
     <div className="habits-view">
       <div className="habits-head">
-        <button className="btn btn-primary" onClick={() => setCreating(true)} type="button">
+        <button className="btn btn-primary" onClick={() => openEditor(null)} type="button">
           <Plus size={15} /> {t('addHabit')}
         </button>
       </div>
@@ -71,6 +94,9 @@ export const HabitsView = () => {
                   <h3>{habit.name}</h3>
                   <span className="habit-target">{t('targetPerWeek', { n: habit.target })}</span>
                 </div>
+                <button className="icon-btn sm" onClick={() => openEditor(habit)} type="button" aria-label={t('edit')}>
+                  <Pencil size={13} />
+                </button>
                 <button className="icon-btn sm" onClick={() => setConfirmDelete(habit.id)} type="button" aria-label={t('delete')}>
                   <Trash2 size={14} />
                 </button>
@@ -86,7 +112,13 @@ export const HabitsView = () => {
                 {habitMonth(habit, weekStart).map((cell) => (
                   <span
                     key={cell.key}
-                    className={cn('habit-dot', cell.done && 'on', cell.isToday && 'today', cell.isFuture && 'future')}
+                    className={cn(
+                      'habit-dot',
+                      cell.done && 'on',
+                      cell.isToday && 'today',
+                      cell.isFuture && 'future',
+                      habit.notes?.[cell.key] && 'has-note',
+                    )}
                     title={cell.key}
                   />
                 ))}
@@ -110,6 +142,13 @@ export const HabitsView = () => {
                 ))}
               </div>
 
+              <input
+                className="habit-note"
+                value={habit.notes?.[todayKey()] ?? ''}
+                placeholder={t('habitNotePlaceholder')}
+                onChange={(e) => setNote(habit.id, e.target.value)}
+              />
+
               <div className="habit-foot">
                 <div className="habit-bar">
                   <i style={{ width: `${Math.min(100, (count / Math.max(1, habit.target)) * 100)}%` }} />
@@ -131,8 +170,15 @@ export const HabitsView = () => {
         })}
       </div>
 
-      <Modal open={creating} onClose={() => setCreating(false)} width={460}>
-        <h2 className="modal-title">{t('addHabitTitle')}</h2>
+      <Modal
+        open={creating}
+        onClose={() => {
+          setCreating(false);
+          setEditingId(null);
+        }}
+        width={460}
+      >
+        <h2 className="modal-title">{editingId ? t('editHabitTitle') : t('addHabitTitle')}</h2>
         <input
           className="input lg"
           autoFocus
@@ -175,7 +221,7 @@ export const HabitsView = () => {
             {t('cancel')}
           </button>
           <button className="btn btn-primary" onClick={submit} type="button">
-            {t('createHabit')}
+            {editingId ? t('save') : t('createHabit')}
           </button>
         </div>
       </Modal>

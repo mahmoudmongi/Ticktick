@@ -60,6 +60,12 @@ export const fmtDate = (key: string, lang: 'ar' | 'en', withWeekday = true) => {
   return withWeekday ? `${dayName(d.getDay(), lang)}، ${base}` : base;
 };
 
+/** Compact day + month, for chips. */
+export const shortDate = (key: string, lang: 'ar' | 'en') => {
+  const d = fromKey(key);
+  return `${d.getDate()} ${monthName(d.getMonth(), lang)}`;
+};
+
 export const fmtDateLong = (key: string, lang: 'ar' | 'en') => {
   const d = fromKey(key);
   return `${dayName(d.getDay(), lang)}، ${d.getDate()} ${monthName(d.getMonth(), lang)} ${d.getFullYear()}`;
@@ -118,4 +124,18 @@ export const nextWeekday = (from: string, target: number, weekdaysOnly = false) 
     key = addDays(key, 1);
   }
   return key;
+};
+
+/** Every day a task occupies: its start..due range, or just the due day. */
+export const taskDays = (task: { due?: string | null; start?: string | null }): string[] => {
+  const { due, start } = task;
+  if (!due) return start ? [start] : [];
+  if (!start || start >= due) return [due];
+  const days: string[] = [];
+  let key = start;
+  for (let i = 0; key <= due && i < 366; i++) {
+    days.push(key);
+    key = addDays(key, 1);
+  }
+  return days;
 };

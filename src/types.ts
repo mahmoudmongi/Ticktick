@@ -41,6 +41,12 @@ export interface Task extends Syncable {
   reminder: number | null;
   /** several reminders, minutes before due time */
   reminders?: number[];
+  /** links and attachments */
+  links?: TaskLink[];
+  /** optional start of a multi-day task (dateKey) */
+  start?: string | null;
+  /** planned length in minutes, used by the calendar */
+  duration?: number;
   estimate: number;
 }
 
@@ -61,7 +67,32 @@ export interface Habit extends Syncable {
   target: number;
   /** dateKey (YYYY-MM-DD) -> count */
   log: Record<string, number>;
+  /** dateKey -> short daily note */
+  notes?: Record<string, string>;
   createdAt: number;
+}
+
+export interface TaskTemplate extends Syncable {
+  id: string;
+  name: string;
+  title: string;
+  notes: string;
+  priority: Priority;
+  tags: string[];
+  subtasks: string[];
+  estimate: number;
+  projectId: string;
+  recurrence: Recurrence;
+  links: { title: string; url: string }[];
+  createdAt: number;
+  updatedAt: number;
+  deletedAt: number | null;
+}
+
+export interface TaskLink {
+  id: string;
+  title: string;
+  url: string;
 }
 
 export interface FocusSession {
@@ -116,7 +147,8 @@ export type SmartId =
   | 'matrix'
   | 'focus'
   | 'habits'
-  | 'stats';
+  | 'stats'
+  | 'timeline';
 
 export type View =
   | { type: 'smart'; id: SmartId }
