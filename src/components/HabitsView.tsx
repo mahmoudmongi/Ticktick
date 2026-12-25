@@ -3,7 +3,7 @@ import { Check, Flame, Plus, Trash2 } from 'lucide-react';
 import { useStore, useT } from '../store';
 import { cn, HABIT_COLORS, HABIT_ICONS } from '../lib/utils';
 import { allDayNames, todayKey } from '../lib/date';
-import { habitStreak, habitWeek, habitWeekCount, live } from '../lib/select';
+import { habitMonth, habitMonthRate, habitStreak, habitWeek, habitWeekCount, live } from '../lib/select';
 import { EntityIcon, Modal } from './ui';
 
 export const HabitsView = () => {
@@ -80,6 +80,19 @@ export const HabitsView = () => {
                 <Flame size={14} />
                 <strong>{streak}</strong>
                 <span>{t('days')}</span>
+              </div>
+
+              <div className="habit-month" aria-hidden>
+                {habitMonth(habit, weekStart).map((cell) => (
+                  <span
+                    key={cell.key}
+                    className={cn('habit-dot', cell.done && 'on', cell.isToday && 'today', cell.isFuture && 'future')}
+                    title={cell.key}
+                  />
+                ))}
+              </div>
+              <div className="habit-rate">
+                {t('habitMonthRate', { n: habitMonthRate(habit, weekStart) })}
               </div>
 
               <div className="habit-week">

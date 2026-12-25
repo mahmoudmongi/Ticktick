@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useStore, useT } from '../store';
 import { buildStats, pct } from '../lib/stats';
+import { live } from '../lib/select';
 import { fmtDate, todayKey } from '../lib/date';
 
 export const StatsView = () => {
@@ -15,6 +16,8 @@ export const StatsView = () => {
     () => buildStats(tasks, projects, habits, sessions, todayKey()),
     [tasks, projects, habits, sessions],
   );
+
+  const aliveProjects = useMemo(() => live(projects), [projects]);
 
   const bars = (map: Map<string, number>, max: number, tone: string) =>
     data.keys.map((k) => (
@@ -59,6 +62,36 @@ export const StatsView = () => {
       <section className="stat-block">
         <h3>{t('statFocusChart')}</h3>
         <div className="stat-bars">{bars(data.focusByDay, data.maxFocus, 'fill-ok')}</div>
+      </section>
+
+      <section className="stat-block">
+        <h3>{t('statFocusShare')}</h3>
+        <div className="stat-projects">
+          {(() => {
+            const rows = [
+              ...aliveProjects.map((p) => ({ id: p.id, name: p.name, color: p.color, minutes: data.focusMinutes[p.id] ?? 0 })),
+              { id: 'inbox', name: t('inbox'), color: 'var(--muted)', minutes: data.focusMinutes.inbox ?? 0 },
+            ]
+              .filter((r) => r.minutes > 0)
+              .sort((a, b) => b.minutes - a.minutes);
+            if (!rows.length) return <p className="set-note">{t('statEmpty')}</p>;
+            return rows.map((r) => (
+              <div className="stat-project" key={r.id}>
+                <span className="stat-project-name">
+                  <i style={{ background: r.color }} />
+                  {r.name}
+                </span>
+                <span className="stat-project-track">
+                  <span style={{ width: `${pct(r.minutes, data.focusTotal)}%`, background: r.color }} />
+                </span>
+                <span className="stat-project-num">
+                  {Math.round(r.minutes / 60)}
+                  {t('hoursShort')}
+                </span>
+              </div>
+            ));
+          })()}
+        </div>
       </section>
 
       <section className="stat-block">

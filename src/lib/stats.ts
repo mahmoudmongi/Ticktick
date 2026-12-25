@@ -15,6 +15,9 @@ export interface Stats {
   maxDone: number;
   maxFocus: number;
   perProject: { id: string; name: string; color: string; open: number; finished: number }[];
+  /** projectId -> focused minutes */
+  focusMinutes: Record<string, number>;
+  focusTotal: number;
 }
 
 export const pct = (done: number, total: number) => (total ? Math.round((done / total) * 100) : 0);
@@ -54,6 +57,15 @@ export const buildStats = (
     .sort((a, b) => b.finished + b.open - (a.finished + a.open))
     .slice(0, 6);
 
+  const focusMinutes: Record<string, number> = {};
+  for (const session of sessions) {
+    if (!session.taskId) continue;
+    const task = alive.find((x) => x.id === session.taskId);
+    if (!task) continue;
+    focusMinutes[task.projectId] = (focusMinutes[task.projectId] ?? 0) + session.minutes;
+  }
+  const focusTotal = Object.values(focusMinutes).reduce((sum, m) => sum + m, 0);
+
   return {
     keys,
     doneByDay,
@@ -69,5 +81,7 @@ export const buildStats = (
     maxDone: Math.max(1, ...doneByDay.values()),
     maxFocus: Math.max(1, ...focusByDay.values()),
     perProject,
+    focusMinutes,
+    focusTotal,
   };
 };

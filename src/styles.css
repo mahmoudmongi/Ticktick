@@ -1329,3 +1329,17 @@ input, select, textarea { font: inherit; color: inherit; }
 .day-pill.is-on {
   background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600;
 }
+
+/* ---------- habit heatmap ---------- */
+.habit-month {
+  display: grid; grid-template-columns: repeat(7, 10px); gap: 4px;
+  justify-content: space-between;
+}
+.habit-dot {
+  height: 10px; border-radius: 3px;
+  background: color-mix(in srgb, var(--muted) 18%, transparent);
+}
+.habit-dot.on { background: var(--hc); }
+.habit-dot.today { box-shadow: 0 0 0 1.5px var(--text-2); }
+.habit-dot.future { opacity: 0.3; }
+.habit-rate { font-size: 11px; color: var(--muted); margin-top: -4px; }

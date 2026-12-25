@@ -164,6 +164,20 @@ export const habitWeek = (habit: Habit, weekStart: 0 | 6) => {
   });
 };
 
+export const habitMonth = (habit: Habit, weekStart: 0 | 6, weeks = 5) => {
+  const start = addDays(startOfWeek(todayKey(), weekStart), -7 * (weeks - 1));
+  return Array.from({ length: weeks * 7 }, (_, i) => {
+    const key = addDays(start, i);
+    return { key, done: !!habit.log[key], isToday: key === todayKey(), isFuture: key > todayKey() };
+  });
+};
+
+export const habitMonthRate = (habit: Habit, weekStart: 0 | 6, weeks = 5) => {
+  const cells = habitMonth(habit, weekStart, weeks).filter((c) => !c.isFuture);
+  const done = cells.filter((c) => c.done).length;
+  return cells.length ? Math.round((done / cells.length) * 100) : 0;
+};
+
 export const habitWeekCount = (habit: Habit, weekStart: 0 | 6) =>
   habitWeek(habit, weekStart).filter((d) => d.done).length;
 
