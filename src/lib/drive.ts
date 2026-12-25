@@ -8,11 +8,29 @@ const HISTORY_KEEP = 14;
 
 export class AuthError extends Error {}
 
+export class DriveDisabledError extends Error {
+  readonly project?: string;
+
+  constructor(project?: string) {
+    super('drive-api-disabled');
+    this.project = project;
+  }
+}
+
+const DISABLED = /accessNotConfigured|SERVICE_DISABLED/;
+
+export const driveErrorFrom = (status: number, body: string): Error => {
+  if (status === 403 && DISABLED.test(body)) {
+    return new DriveDisabledError(body.match(/"containerInfo"\s*:\s*"(\d+)"/)?.[1]);
+  }
+  return new Error(`Drive error ${status}: ${body}`);
+};
+
 const headers = (token: string) => ({ Authorization: `Bearer ${token}` });
 
 const check = async (res: Response) => {
   if (res.status === 401) throw new AuthError('expired');
-  if (!res.ok) throw new Error(`Drive error ${res.status}: ${await res.text().catch(() => '')}`);
+  if (!res.ok) throw driveErrorFrom(res.status, await res.text().catch(() => ''));
   return res;
 };
 

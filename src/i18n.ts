@@ -122,6 +122,8 @@ const ar = {
   noBackups: 'لا توجد نسخ محفوظة بعد',
   restore: 'استرجاع',
   syncAuthError: 'انتهت صلاحية الجلسة. اضغط «خذ نسخة الآن» لإعادة الربط.',
+  syncDriveDisabled:
+    'Google Drive API غير مفعّلة في مشروعك على Google (رقم {project}). فعّلها ثم أعد المحاولة بعد دقيقتين.',
   deviceLabel: 'معرّف الجهاز',
   prev: 'السابق',
   next: 'التالي',
@@ -367,6 +369,8 @@ const en: Record<Key, string> = {
   noBackups: 'No backups yet',
   restore: 'Restore',
   syncAuthError: 'Session expired. Press “Back up now” to reconnect.',
+  syncDriveDisabled:
+    'The Google Drive API is not enabled in your Google project ({project}). Enable it, then retry in a couple of minutes.',
   deviceLabel: 'Device ID',
   prev: 'Previous',
   next: 'Next',

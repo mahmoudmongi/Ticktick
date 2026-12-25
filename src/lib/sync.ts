@@ -1,4 +1,4 @@
-import { AuthError, readMain, writeDailyBackup, writeMain } from './drive';
+import { AuthError, DriveDisabledError, readMain, writeDailyBackup, writeMain } from './drive';
 import { ensureToken } from './google';
 import { STORE_KEY, useStore } from '../store';
 
@@ -40,7 +40,13 @@ export const syncNow = async (): Promise<void> => {
     });
   } catch (err) {
     const message =
-      err instanceof AuthError ? 'auth' : err instanceof Error ? err.message : 'unknown';
+      err instanceof AuthError
+        ? 'auth'
+        : err instanceof DriveDisabledError
+          ? `drive-api-disabled:${err.project ?? ''}`
+          : err instanceof Error
+            ? err.message
+            : 'unknown';
     useStore.getState().setSyncMeta({ syncState: 'error', syncError: message });
     throw err;
   } finally {

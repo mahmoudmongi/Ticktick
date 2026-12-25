@@ -391,7 +391,28 @@ export const SettingsDialog = ({
               </>
             )}
             {error && <p className="set-error">{error}</p>}
-            {syncError && !error && <p className="set-error">{syncError === 'auth' ? t('syncAuthError') : syncError}</p>}
+            {syncError && !error && (
+              <p className="set-error">
+                {syncError === 'auth' ? (
+                  t('syncAuthError')
+                ) : syncError.startsWith('drive-api-disabled') ? (
+                  <>
+                    {t('syncDriveDisabled', { project: syncError.split(':')[1] || '—' })}{' '}
+                    <a
+                      href={`https://console.developers.google.com/apis/api/drive.googleapis.com/overview?project=${
+                        syncError.split(':')[1] || ''
+                      }`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {t('enableDriveApi')}
+                    </a>
+                  </>
+                ) : (
+                  syncError
+                )}
+              </p>
+            )}
           </section>
 
           <section className="set-section">
