@@ -184,7 +184,7 @@ interface State {
   addTemplate: (input: Omit<TaskTemplate, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'>) => string;
   deleteTemplate: (id: string) => void;
 
-  addHabit: (name: string, color: string, icon: string, target: number) => string;
+  addHabit: (name: string, color: string, icon: string, target: number, reminderTime?: string | null) => string;
   updateHabit: (id: string, patch: Partial<Habit>) => void;
   deleteHabit: (id: string) => void;
   toggleHabitDay: (id: string, dateKey: string) => void;
@@ -476,7 +476,7 @@ export const useStore = create<State>()(
         }));
       },
 
-      addHabit: (name, color, icon, target) => {
+      addHabit: (name, color, icon, target, reminderTime = null) => {
         const id = uid();
         set((s) => ({
           habits: [
@@ -487,6 +487,7 @@ export const useStore = create<State>()(
               color,
               icon,
               target,
+              reminderTime,
               log: {},
               createdAt: now(),
               updatedAt: now(),

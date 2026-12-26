@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, Flame, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Bell, Check, Flame, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useStore, useT } from '../store';
 import { cn, HABIT_COLORS, HABIT_ICONS } from '../lib/utils';
 import { allDayNames, todayKey } from '../lib/date';
@@ -23,9 +23,12 @@ export const HabitsView = () => {
   const [color, setColor] = useState(HABIT_COLORS[0]);
   const [icon, setIcon] = useState(HABIT_ICONS[0]);
   const [target, setTarget] = useState(5);
+  const [reminderTime, setReminderTime] = useState('');
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [detailId, setDetailId] = useState<string | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(
+    () => new URLSearchParams(window.location.search).get('habit'),
+  );
 
   const alive = useMemo(() => live(habits), [habits]);
   const dayLetters = useMemo(() => {
@@ -36,10 +39,10 @@ export const HabitsView = () => {
   const submit = () => {
     if (!name.trim()) return;
     if (editingId) {
-      updateHabit(editingId, { name: name.trim(), color, icon, target });
+      updateHabit(editingId, { name: name.trim(), color, icon, target, reminderTime: reminderTime || null });
       toast(t('savedToast'), { tone: 'success' });
     } else {
-      addHabit(name, color, icon, target);
+      addHabit(name, color, icon, target, reminderTime || null);
       toast(t('addedToast'), { tone: 'success' });
     }
     setName('');
@@ -53,6 +56,7 @@ export const HabitsView = () => {
     setColor(habit?.color ?? HABIT_COLORS[0]);
     setIcon(habit?.icon ?? HABIT_ICONS[0]);
     setTarget(habit?.target ?? 5);
+    setReminderTime(habit?.reminderTime ?? '');
     setCreating(true);
   };
 
@@ -96,7 +100,14 @@ export const HabitsView = () => {
                   <button className="habit-name" onClick={() => setDetailId(habit.id)} type="button">
                     {habit.name}
                   </button>
-                  <span className="habit-target">{t('targetPerWeek', { n: habit.target })}</span>
+                  <span className="habit-target">
+                    {t('targetPerWeek', { n: habit.target })}
+                    {habit.reminderTime && (
+                      <em className="habit-reminder">
+                        <Bell size={11} /> {habit.reminderTime}
+                      </em>
+                    )}
+                  </span>
                 </div>
                 <button className="icon-btn sm" onClick={() => openEditor(habit)} type="button" aria-label={t('edit')}>
                   <Pencil size={13} />
@@ -221,6 +232,23 @@ export const HabitsView = () => {
               </button>
             ))}
           </div>
+        </div>
+        <div className="field">
+          <span className="field-label">{t('habitReminderLabel')}</span>
+          <div className="time-field">
+            <input
+              className="input"
+              type="time"
+              value={reminderTime}
+              onChange={(e) => setReminderTime(e.target.value)}
+            />
+            {reminderTime && (
+              <button className="btn btn-ghost sm" type="button" onClick={() => setReminderTime('')}>
+                {t('clear')}
+              </button>
+            )}
+          </div>
+          <p className="set-hint">{t('habitReminderHint')}</p>
         </div>
         <div className="modal-actions">
           <button className="btn btn-ghost" onClick={() => setCreating(false)} type="button">

@@ -71,7 +71,17 @@ export const SettingsDialog = ({
       await enablePush(deviceId);
       updateSettings({ pushEnabled: true });
       const state = useStore.getState();
-      await syncPushSchedule(deviceId, buildPushItems(state.tasks, state.projects, state.settings.lang));
+      await syncPushSchedule(
+        deviceId,
+        buildPushItems(
+          state.tasks,
+          state.projects,
+          state.settings.lang,
+          Date.now(),
+          state.habits,
+          state.settings.digestTime ?? null,
+        ),
+      );
       toast(t('pushEnabledToast'), { tone: 'success' });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'error';
@@ -347,6 +357,27 @@ export const SettingsDialog = ({
             ) : pushOn ? (
               <>
                 <p className="set-note">{t('pushOnNote')}</p>
+                <div className="field">
+                  <span className="field-label">{t('digestLabel')}</span>
+                  <div className="time-field">
+                    <input
+                      className="input"
+                      type="time"
+                      value={settings.digestTime ?? ''}
+                      onChange={(e) => updateSettings({ digestTime: e.target.value || null })}
+                    />
+                    {settings.digestTime && (
+                      <button
+                        className="btn btn-ghost sm"
+                        type="button"
+                        onClick={() => updateSettings({ digestTime: null })}
+                      >
+                        {t('clear')}
+                      </button>
+                    )}
+                  </div>
+                  <p className="set-hint">{t('digestHint')}</p>
+                </div>
                 <div className="set-actions">
                   <button className="btn btn-ghost sm" type="button" disabled={busy} onClick={testPush}>
                     <Bell size={14} /> {t('pushTest')}

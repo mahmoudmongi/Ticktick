@@ -1,9 +1,11 @@
-import type { Project, Task } from '../types';
+import type { Habit, Project, Task } from '../types';
 import { taskReminders } from './reminders.ts';
 import { fmtTime, todayKey } from './date.ts';
 
 const API = '/api/push';
 const HORIZON_DAYS = 30;
+const HABIT_DAYS = 10;
+const DIGEST_DAYS = 7;
 const MAX_ITEMS = 200;
 
 export interface PushItem {
@@ -97,6 +99,8 @@ export const buildPushItems = (
   projects: Project[],
   lang: 'ar' | 'en',
   now = Date.now(),
+  habits: Habit[] = [],
+  digestTime: string | null = null,
 ): PushItem[] => {
   const today = todayKey();
   const horizon = now + HORIZON_DAYS * 86_400_000;
@@ -123,6 +127,50 @@ export const buildPushItems = (
         body,
         url: `/?task=${task.id}`,
       });
+    }
+  }
+
+  for (const habit of habits) {
+    if (habit.deletedAt || !habit.reminderTime) continue;
+    const body = lang === 'ar' ? 'وقت عادتك — سجّلها دلوقتي' : 'Habit time — log it now';
+    const start = new Date(`${today}T00:00`);
+    for (let day = 0; day < HABIT_DAYS; day++) {
+      const key = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(
+        start.getDate(),
+      ).padStart(2, '0')}`;
+      const at = new Date(`${key}T${habit.reminderTime}`).getTime();
+      if (!habit.log[key] && at > now + 15_000 && at <= horizon) {
+        items.push({ id: `${habit.id}:habit:${key}`, at, title: habit.name, body, url: `/?habit=${habit.id}` });
+      }
+      start.setDate(start.getDate() + 1);
+    }
+  }
+
+  if (digestTime) {
+    const start = new Date(`${today}T00:00`);
+    for (let day = 0; day < DIGEST_DAYS; day++) {
+      const key = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(
+        start.getDate(),
+      ).padStart(2, '0')}`;
+      const at = new Date(`${key}T${digestTime}`).getTime();
+      if (at > now + 15_000 && at <= horizon) {
+        const due = tasks.filter((task) => !task.deletedAt && !task.completed && task.due === key);
+        if (due.length) {
+          const urgent = due.filter((task) => task.priority >= 4).length;
+          const body =
+            lang === 'ar'
+              ? `${due.length} ${due.length === 1 ? 'مهمة' : 'مهام'} النهاردة${urgent ? ` · ${urgent} عاجلة` : ''}`
+              : `${due.length} ${due.length === 1 ? 'task' : 'tasks'} today${urgent ? ` · ${urgent} urgent` : ''}`;
+          items.push({
+            id: `digest:${key}`,
+            at,
+            title: lang === 'ar' ? 'مهام النهاردة' : "Today's tasks",
+            body,
+            url: '/?view=today',
+          });
+        }
+      }
+      start.setDate(start.getDate() + 1);
     }
   }
 

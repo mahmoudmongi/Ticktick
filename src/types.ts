@@ -71,6 +71,8 @@ export interface Habit extends Syncable {
   log: Record<string, number>;
   /** dateKey -> short daily note */
   notes?: Record<string, string>;
+  /** HH:MM daily nudge; empty means no reminder */
+  reminderTime?: string | null;
   createdAt: number;
 }
 
@@ -118,6 +120,8 @@ export interface Settings {
   accent: 'indigo' | 'blue' | 'teal' | 'rose' | 'amber';
   boardGroup: 'priority' | 'project';
   pushEnabled?: boolean;
+  /** HH:MM morning digest of the day's tasks; empty means off */
+  digestTime?: string | null;
 }
 
 export interface FilterCond {

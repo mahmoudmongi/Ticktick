@@ -31,6 +31,7 @@ export default function App() {
   const settings = useStore((s) => s.settings);
   const view = useStore((s) => s.view);
   const tasks = useStore((s) => s.tasks);
+  const habits = useStore((s) => s.habits);
   const projects = useStore((s) => s.projects);
   const filters = useStore((s) => s.filters);
   const selectedId = useStore((s) => s.selectedTaskId);
@@ -69,6 +70,7 @@ export default function App() {
     if (v && smart.includes(v)) setView({ type: 'smart', id: v as never });
     if (v === 'project' && params.get('project')) setView({ type: 'project', id: params.get('project')! });
     if (v === 'tag' && params.get('tag')) setView({ type: 'tag', id: params.get('tag')! });
+    if (params.has('habit')) setView({ type: 'smart', id: 'habits' as never });
     if (params.has('settings')) {
       setSettingsFocus(params.get('settings') || null);
       setSettingsOpen(true);
@@ -80,10 +82,20 @@ export default function App() {
     if (!settings.pushEnabled) return;
     const timer = window.setTimeout(() => {
       const state = useStore.getState();
-      void syncPushSchedule(state.deviceId, buildPushItems(state.tasks, state.projects, state.settings.lang));
+      void syncPushSchedule(
+        state.deviceId,
+        buildPushItems(
+          state.tasks,
+          state.projects,
+          state.settings.lang,
+          Date.now(),
+          state.habits,
+          state.settings.digestTime ?? null,
+        ),
+      );
     }, 4000);
     return () => window.clearTimeout(timer);
-  }, [tasks, projects, settings.pushEnabled, settings.lang]);
+  }, [tasks, projects, habits, settings.pushEnabled, settings.lang, settings.digestTime]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

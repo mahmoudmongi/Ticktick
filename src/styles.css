@@ -1469,3 +1469,6 @@ input, select, textarea { font: inherit; color: inherit; }
 /* ---------- notification settings ---------- */
 .set-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .set-error { color: var(--danger); font-size: 12px; margin: 0; }
+.habit-reminder { display: inline-flex; align-items: center; gap: 3px; font-style: normal; color: var(--muted); margin-inline-start: 6px; }
+.time-field { display: flex; align-items: center; gap: 8px; }
+.time-field .input { flex: 1; min-width: 0; }

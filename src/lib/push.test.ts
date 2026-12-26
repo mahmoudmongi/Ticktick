@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildPushItems } from './push.ts';
+import { addDays, todayKey } from './date.ts';
 
 const project = (id: string, name: string) => ({ id, name, color: '#000', createdAt: 0, updatedAt: 0, deletedAt: null });
 const task = (id: string, extra: Record<string, unknown> = {}) =>
@@ -52,4 +53,52 @@ test('past, completed and far-future reminders are dropped', () => {
   );
   assert.deepEqual(items.map((item) => item.title), ['soon']);
   assert.equal(items[0].url, '/?task=soon');
+});
+
+test('a habit with a reminder time yields one nudge per day, skipping logged days', () => {
+  const today = todayKey();
+  const now = new Date(`${today}T00:00:00`).getTime();
+  const habit = {
+    id: 'h1',
+    name: 'قراءة',
+    color: '#000',
+    icon: 'book',
+    target: 5,
+    log: { [today]: 1 },
+    reminderTime: '21:00',
+    createdAt: 0,
+    updatedAt: 0,
+    deletedAt: null,
+  };
+  const items = buildPushItems([], [], 'ar', now, [habit] as never);
+  assert.equal(items.length, 9);
+  assert.equal(items[0].title, 'قراءة');
+  assert.equal(items[0].body, 'وقت عادتك — سجّلها دلوقتي');
+  assert.equal(items[0].url, '/?habit=h1');
+  assert.equal(items[0].id, `h1:habit:${addDays(today, 1)}`);
+  assert.ok(items.every((item) => item.id.startsWith('h1:habit:')));
+});
+
+test('the morning digest counts the day it belongs to', () => {
+  const today = todayKey();
+  const tomorrow = addDays(today, 1);
+  const now = new Date(`${today}T00:00:00`).getTime();
+  const items = buildPushItems(
+    [
+      task('a', { due: tomorrow, priority: 5 }),
+      task('b', { due: tomorrow }),
+      task('c', { due: tomorrow, completed: true }),
+    ],
+    [] as never,
+    'ar',
+    now,
+    [],
+    '07:30',
+  );
+  const digest = items.filter((item) => item.id.startsWith('digest:'));
+  assert.equal(digest.length, 1);
+  assert.equal(digest[0].title, 'مهام النهاردة');
+  assert.equal(digest[0].body, '2 مهام النهاردة · 1 عاجلة');
+  assert.equal(digest[0].url, '/?view=today');
+  assert.equal(digest[0].id, `digest:${tomorrow}`);
 });
