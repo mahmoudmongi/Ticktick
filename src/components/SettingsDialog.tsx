@@ -700,6 +700,8 @@ export const SettingsDialog = ({
                       {t('enableDriveApi')}
                     </a>
                   </>
+                ) : authErrorKey(syncError) ? (
+                  t(authErrorKey(syncError)!)
                 ) : (
                   syncError
                 )}

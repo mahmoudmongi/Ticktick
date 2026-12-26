@@ -127,6 +127,12 @@ export const ensureToken = async (clientId: string): Promise<Token> => {
   }
 };
 
+/** Drops the cached grant and asks again, so a token missing the Drive scope is replaced. */
+export const requestFreshToken = async (clientId: string): Promise<Token> => {
+  forgetToken();
+  return requestToken(clientId, false);
+};
+
 export const forgetToken = () => {
   token = null;
   try {

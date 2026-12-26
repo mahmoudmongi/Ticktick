@@ -13,6 +13,7 @@ const KEYS: Record<string, Key> = {
   'offline': 'authErrOffline',
   'auth': 'authErrSignInAgain',
   'no-token': 'authErrSignInAgain',
+  'scope': 'authErrScope',
 };
 
 export const authErrorKey = (code: string): Key | null => KEYS[code] ?? null;

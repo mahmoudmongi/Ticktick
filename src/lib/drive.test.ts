@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DriveDisabledError, attachmentUploadBody, driveErrorFrom } from './drive.ts';
+import { DriveDisabledError, ScopeError, attachmentUploadBody, driveErrorFrom } from './drive.ts';
 
 const disabledBody = JSON.stringify({
   error: {
@@ -19,9 +19,23 @@ test('recognises a disabled Drive API and keeps the project number', () => {
 });
 
 test('other 403 responses stay generic', () => {
-  const err = driveErrorFrom(403, '{"error":{"message":"insufficientPermissions"}}');
+  const err = driveErrorFrom(403, '{"error":{"message":"forbidden"}}');
   assert.ok(!(err instanceof DriveDisabledError));
   assert.match(err.message, /Drive error 403/);
+});
+
+test('a 403 about missing scopes is its own error so sync can ask again', () => {
+  const body = JSON.stringify({
+    error: {
+      code: 403,
+      message: 'Request had insufficient authentication scopes.',
+      errors: [{ reason: 'insufficientPermissions' }],
+      details: [{ reason: 'ACCESS_TOKEN_SCOPE_INSUFFICIENT' }],
+    },
+  });
+  const err = driveErrorFrom(403, body);
+  assert.ok(err instanceof ScopeError);
+  assert.equal(err.message, 'scope');
 });
 
 test('server errors are not mistaken for a disabled API', () => {

@@ -1,5 +1,5 @@
-import { AuthError, DriveDisabledError, readMain, writeDailyBackup, writeMain } from './drive';
-import { ensureToken } from './google';
+import { AuthError, DriveDisabledError, ScopeError, readMain, writeDailyBackup, writeMain } from './drive';
+import { ensureToken, requestFreshToken } from './google';
 import { STORE_KEY, useStore } from '../store';
 import { attachmentsPendingUpload, readAttachment, setAttachmentRemoteLoader } from './attachments';
 import { downloadAttachmentBytes, pruneOrphanFiles, uploadAttachment } from './attachmentSync';
@@ -53,7 +53,7 @@ const stats = () => {
   return { tasks: s.tasks.length, projects: s.projects.length, habits: s.habits.length };
 };
 
-export const syncNow = async (): Promise<void> => {
+const runSync = async (): Promise<void> => {
   const state = useStore.getState();
   const clientId = activeClientId(state);
   if (!clientId) throw new Error('no-client-id');
@@ -86,15 +86,31 @@ export const syncNow = async (): Promise<void> => {
     const message =
       err instanceof AuthError
         ? 'auth'
-        : err instanceof DriveDisabledError
-          ? `drive-api-disabled:${err.project ?? ''}`
-          : err instanceof Error
-            ? err.message
-            : 'unknown';
+        : err instanceof ScopeError
+          ? 'scope'
+          : err instanceof DriveDisabledError
+            ? `drive-api-disabled:${err.project ?? ''}`
+            : err instanceof Error
+              ? err.message
+              : 'unknown';
     useStore.getState().setSyncMeta({ syncState: 'error', syncError: message });
     throw err;
   } finally {
     busy = false;
+  }
+};
+
+export const syncNow = async (): Promise<void> => {
+  try {
+    await runSync();
+  } catch (err) {
+    if (!(err instanceof ScopeError)) throw err;
+    // Google kept the grant without the Drive scope (the box was unticked, or an old
+    // grant was reused), so throw the token away, ask again, and retry once.
+    const state = useStore.getState();
+    state.setSyncMeta({ syncState: 'syncing', syncError: null });
+    await requestFreshToken(activeClientId(state));
+    await runSync();
   }
 };
 

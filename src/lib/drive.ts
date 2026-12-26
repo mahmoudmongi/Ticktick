@@ -8,6 +8,13 @@ const HISTORY_KEEP = 14;
 
 export class AuthError extends Error {}
 
+/** The account signed in but never granted the Drive scope (granular consent). */
+export class ScopeError extends Error {
+  constructor() {
+    super('scope');
+  }
+}
+
 export class DriveDisabledError extends Error {
   readonly project?: string;
 
@@ -18,11 +25,13 @@ export class DriveDisabledError extends Error {
 }
 
 const DISABLED = /accessNotConfigured|SERVICE_DISABLED/;
+const SCOPE_MISSING = /ACCESS_TOKEN_SCOPE_INSUFFICIENT|insufficientPermissions|Insufficient Permission/;
 
 export const driveErrorFrom = (status: number, body: string): Error => {
   if (status === 403 && DISABLED.test(body)) {
     return new DriveDisabledError(body.match(/"containerInfo"\s*:\s*"(\d+)"/)?.[1]);
   }
+  if (status === 403 && SCOPE_MISSING.test(body)) return new ScopeError();
   return new Error(`Drive error ${status}: ${body}`);
 };
 

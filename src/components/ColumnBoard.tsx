@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   CalendarClock,
   ChevronDown,
@@ -17,7 +17,7 @@ import type { ColumnGroupId, ColumnId } from '../lib/columns';
 import { buildColumns } from '../lib/columns';
 import type { Task, View } from '../types';
 import { cn, PRIORITY_META, tagColor } from '../lib/utils';
-import { addDays, todayKey } from '../lib/date';
+import { addDays, relativeDay, todayKey } from '../lib/date';
 
 const COLUMN_TITLE = { overdue: 'colOverdue', later: 'colLater', none: 'colNoDate' } as const;
 const GROUP_TITLE: Record<ColumnGroupId, string> = {
@@ -37,8 +37,12 @@ export const ColumnBoard = ({ view, tasks }: { view: View; tasks: Task[] }) => {
   const toggleTask = useStore((s) => s.toggleTask);
   const togglePin = useStore((s) => s.togglePin);
   const addTask = useStore((s) => s.addTask);
+  const updateTask = useStore((s) => s.updateTask);
+  const toast = useStore((s) => s.toast);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [draft, setDraft] = useState<Record<string, string>>({});
+  const [dropColumn, setDropColumn] = useState<ColumnId | null>(null);
+  const dragId = useRef<string | null>(null);
 
   const today = todayKey();
   const columns = buildColumns(tasks, sort);
@@ -48,6 +52,20 @@ export const ColumnBoard = ({ view, tasks }: { view: View; tasks: Task[] }) => {
 
   const dueFor = (id: ColumnId): string | null =>
     id === 'none' ? null : id === 'later' ? (view.type === 'smart' && view.id === 'today' ? today : addDays(today, 1)) : today;
+
+  const moveToColumn = (column: ColumnId) => {
+    const id = dragId.current;
+    dragId.current = null;
+    setDropColumn(null);
+    if (!id) return;
+    // Overdue is the only column you cannot "land" on today, so dropping there pulls the
+    // due date back a day — that is the only way a task becomes overdue on purpose.
+    const due = column === 'overdue' ? addDays(today, -1) : dueFor(column);
+    const task = tasks.find((x) => x.id === id);
+    if (!task || task.due === due) return;
+    updateTask(id, { due });
+    toast(due ? t('rescheduledToast', { day: relativeDay(due, lang) }) : t('dueCleared'), { tone: 'success' });
+  };
 
   const submit = (column: ColumnId) => {
     const title = (draft[column] ?? '').trim();
@@ -77,7 +95,20 @@ export const ColumnBoard = ({ view, tasks }: { view: View; tasks: Task[] }) => {
               </button>
             </header>
 
-            <div className="col-body">
+            <div
+              className={cn('col-body', dropColumn === column.id && 'is-drop')}
+              onDragOver={(e) => {
+                if (!dragId.current) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                setDropColumn(column.id);
+              }}
+              onDragLeave={() => setDropColumn((cur) => (cur === column.id ? null : cur))}
+              onDrop={(e) => {
+                e.preventDefault();
+                moveToColumn(column.id);
+              }}
+            >
               {column.groups.map((group) => {
                 const key = `${column.id}:${group.id}`;
                 const isCollapsed = collapsed.has(key);
@@ -120,6 +151,16 @@ export const ColumnBoard = ({ view, tasks }: { view: View; tasks: Task[] }) => {
                           <article
                             key={task.id}
                             className={cn('card', overdue && 'is-overdue', task.completed && 'is-done')}
+                            draggable
+                            onDragStart={(e) => {
+                              dragId.current = task.id;
+                              e.dataTransfer.setData('text/plain', task.id);
+                              e.dataTransfer.effectAllowed = 'move';
+                            }}
+                            onDragEnd={() => {
+                              dragId.current = null;
+                              setDropColumn(null);
+                            }}
                             onClick={() => selectTask(task.id)}
                             onKeyDown={(e) => {
                               if (e.key === 'Enter' || e.key === ' ') {

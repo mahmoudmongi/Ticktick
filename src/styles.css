@@ -1,7 +1,9 @@
 /* ---------- tokens ---------- */
 :root {
-  --font-display: 'Alexandria', 'IBM Plex Sans Arabic', system-ui, -apple-system, sans-serif;
-  --font-body: 'IBM Plex Sans Arabic', 'Alexandria', system-ui, -apple-system, sans-serif;
+  /* TickTick renders with the system UI face; matching it keeps Arabic identical on the same device */
+  --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans Arabic', 'Noto Sans',
+    'Helvetica Neue', Arial, sans-serif;
+  --font-display: var(--font-body);
 
   --bg: #f4f3ee;
   --bg-tint: radial-gradient(1200px 520px at 12% -12%, #e9edff 0%, transparent 62%),
@@ -907,7 +909,8 @@ input, select, textarea { font: inherit; color: inherit; }
 @media (max-width: 960px) {
   .app, .app.has-detail, .app.rail-only, .app.rail-only.has-detail { grid-template-columns: minmax(0, 1fr); }
   .sidebar .sidebar-fold { display: none; }
-  .rail { display: none; }
+  /* beats the base .rail rule declared further down the sheet */
+  .app .rail { display: none; }
   .sidebar {
     position: fixed; inset-block: 0; inset-inline-start: 0;
     width: 292px; max-width: 86vw;
@@ -1861,6 +1864,7 @@ input, select, textarea { font: inherit; color: inherit; }
 .col-title.danger { color: var(--danger); }
 .col-count { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .col-head .icon-btn { margin-inline-start: auto; }
+.col-body.is-drop { background: var(--surface-2); outline: 1px dashed var(--accent); outline-offset: -2px; }
 .col-body { display: flex; flex-direction: column; gap: 6px; }
 
 .col-group { display: flex; flex-direction: column; gap: 6px; }

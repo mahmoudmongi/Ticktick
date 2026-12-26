@@ -115,6 +115,8 @@ const ar = {
   authErrDenied:
     'جوجل رفضت الدخول. لو قفلت شاشة الموافقة جرّب تاني وكمّل — ولو ظهر «تم حظر الوصول» فالتطبيق لسه في وضع الاختبار ومحتاج صاحبه يضيف بريدك في Test users أو ينشر التطبيق.',
   authErrSignInAgain: 'محتاج تسجّل دخول جوجل تاني.',
+  authErrScope:
+    'حساب جوجل ده مسجّل دخول بس مبعتش صلاحية Google Drive. اضغط «مزامنة» تاني وعلّم على «See, create and delete its own configuration data» في شاشة الموافقة. لو لسه بتظهر، يبقى الصلاحية مش مضافة في Data access بتاع مشروع الـOAuth.',
   authErrOrigin: 'رابط التطبيق مش مضاف في Authorized JavaScript origins بتاع الـOAuth client.',
   authErrOffline: 'مفيش إنترنت دلوقتي — شغلك محفوظ على الجهاز والمزامنة هتشتغل لما النت يرجع.',
   googleOwnerHint: 'صاحب التطبيق: حطّ GOOGLE_CLIENT_ID في متغيرات الـWorker (أو GitHub Secret بنفس الاسم)، وبعدها كل الزوار يربطوا بضغطة واحدة.',
@@ -501,6 +503,7 @@ const ar = {
   railSync: 'المزامنة',
   monthView: 'شهر',
   weekView: 'أسبوع',
+  dueCleared: 'تم شيل تاريخ الاستحقاق.',
   rescheduledToast: 'تم النقل إلى {day}',
   selectMode: 'تحديد',
   nSelected: '{n} محدد',
@@ -646,6 +649,8 @@ const en: Record<Key, string> = {
   authErrDenied:
     'Google refused the sign-in. If you closed the consent screen, try again and finish it — if you saw “Access blocked”, the app is still in Testing and the owner has to add your email as a test user or publish the app.',
   authErrSignInAgain: 'Please sign in to Google again.',
+  authErrScope:
+    'This Google account is signed in but never granted the Drive permission. Press sync again and keep the “See, create and delete its own configuration data” box ticked. If it repeats, the scope is missing from Data access in the OAuth project.',
   authErrOrigin: 'This site is not listed in the OAuth client Authorized JavaScript origins.',
   authErrOffline: 'You are offline — your work is saved on this device and sync resumes when the network returns.',
   googleOwnerHint: 'Owner: set GOOGLE_CLIENT_ID as a Worker variable (or GitHub secret of the same name) to let every visitor connect with one tap.',
@@ -1032,6 +1037,7 @@ const en: Record<Key, string> = {
   railSync: 'Sync',
   monthView: 'Month',
   weekView: 'Week',
+  dueCleared: 'Due date cleared.',
   rescheduledToast: 'Moved to {day}',
   selectMode: 'Select',
   nSelected: '{n} selected',
