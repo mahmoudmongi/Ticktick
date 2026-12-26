@@ -220,13 +220,13 @@ test('the public config endpoint exposes the deployment client or null', async (
 const assets = (body = '<html><head><title>My ToDo List</title></head><body>app</body></html>') =>
   ({ ASSETS: { fetch: () => new Response(body) } }) as never;
 
-test('the configured verification file is served and any other google*.html is a 404', async () => {
+test('the configured verification file is served and other names fall back to the assets', async () => {
   const env = { ...(assets() as object), GOOGLE_SITE_VERIFICATION: 'google1a2b3c4d5e6f.html' } as never;
   const file = await worker.fetch(new Request('https://app.test/google1a2b3c4d5e6f.html'), env);
   assert.equal(await file.text(), 'google-site-verification: google1a2b3c4d5e6f.html');
 
   const other = await worker.fetch(new Request('https://app.test/googleffffffffffffffff.html'), env);
-  assert.equal(other.status, 404);
+  assert.match(await other.text(), /<body>app<\/body>/); // the assets decide what exists
 });
 
 test('a pasted meta tag is injected into the shell and reported by the config endpoint', async () => {

@@ -345,7 +345,8 @@ export default {
           headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' },
         });
       }
-      return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+      // otherwise serve the real file from the assets, if the owner committed one
+      return env.ASSETS.fetch(request);
     }
 
     if (verification.token && (url.pathname === '/' || url.pathname === '/index.html')) {
