@@ -4,6 +4,7 @@ import { Modal } from './ui';
 const ROWS: { keys: string; labelKey: Parameters<ReturnType<typeof useT>>[0] }[] = [
   { keys: 'Q', labelKey: 'scNewTask' },
   { keys: '⌘K / Ctrl+K', labelKey: 'scSearch' },
+  { keys: '⌘B / Ctrl+B', labelKey: 'scSidebar' },
   { keys: 'T', labelKey: 'scToday' },
   { keys: 'I', labelKey: 'scInbox' },
   { keys: 'C', labelKey: 'scCalendar' },

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   AlignHorizontalDistributeCenter,
   Ban,
+  PanelLeftClose,
   BarChart3,
   CalendarClock,
   CalendarDays,
@@ -36,11 +37,12 @@ import type { View } from '../types';
 interface Props {
   open: boolean;
   onClose: () => void;
+  onToggleSidebar: () => void;
   onOpenSettings: () => void;
   onOpenSync: () => void;
 }
 
-export const Sidebar = ({ open, onClose, onOpenSettings, onOpenSync }: Props) => {
+export const Sidebar = ({ open, onClose, onToggleSidebar, onOpenSettings, onOpenSync }: Props) => {
   const t = useT();
   const tasks = useStore((s) => s.tasks);
   const projects = useStore((s) => s.projects);
@@ -132,6 +134,15 @@ export const Sidebar = ({ open, onClose, onOpenSettings, onOpenSync }: Props) =>
           <div className="brand-name">{t('brand')}</div>
           <div className="brand-sub">{t('brandSub')}</div>
         </div>
+        <button
+          className="icon-btn sidebar-fold"
+          onClick={onToggleSidebar}
+          aria-label={t('sidebarCollapse')}
+          title={t('sidebarCollapse')}
+          type="button"
+        >
+          <PanelLeftClose size={16} />
+        </button>
         <button className="icon-btn sidebar-x" onClick={onClose} aria-label={t('close')} type="button">
           <X size={17} />
         </button>

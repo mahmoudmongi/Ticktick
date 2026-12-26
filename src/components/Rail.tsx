@@ -4,14 +4,25 @@ import { cn } from '../lib/utils';
 import type { View } from '../types';
 
 interface Props {
+  onToggleSidebar: () => void;
+  sidebarOpen: boolean;
   onSearch: () => void;
+  onSyncNow: () => void;
+  onOpenNotifications: () => void;
   onOpenSettings: () => void;
-  onOpenSync: () => void;
   onOpenShortcuts: () => void;
 }
 
 /** Slim icon rail on the window edge: the fastest way between the main views. */
-export const Rail = ({ onSearch, onOpenSettings, onOpenSync, onOpenShortcuts }: Props) => {
+export const Rail = ({
+  onToggleSidebar,
+  sidebarOpen,
+  onSearch,
+  onSyncNow,
+  onOpenNotifications,
+  onOpenSettings,
+  onOpenShortcuts,
+}: Props) => {
   const t = useT();
   const view = useStore((s) => s.view);
   const setView = useStore((s) => s.setView);
@@ -35,8 +46,15 @@ export const Rail = ({ onSearch, onOpenSettings, onOpenSync, onOpenShortcuts }: 
 
   return (
     <nav className="rail" aria-label={t('brand')}>
-      <div className="rail-brand" aria-hidden>
-        <svg viewBox="0 0 24 24" width="17" height="17">
+      <button
+        className="rail-brand"
+        onClick={onToggleSidebar}
+        type="button"
+        aria-label={sidebarOpen ? t('sidebarCollapse') : t('sidebarOpen')}
+        aria-expanded={sidebarOpen}
+        title={sidebarOpen ? t('sidebarCollapse') : t('sidebarOpen')}
+      >
+        <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden>
           <path
             d="M5 12.5l4.2 4.2L19 6.8"
             fill="none"
@@ -46,7 +64,7 @@ export const Rail = ({ onSearch, onOpenSettings, onOpenSync, onOpenShortcuts }: 
             strokeLinejoin="round"
           />
         </svg>
-      </div>
+      </button>
 
       {item('today', t('railToday'), <Sun size={17} />, () => go('today'))}
       {item('inbox', t('railInbox'), <Inbox size={17} />, () => go('inbox'))}
@@ -60,12 +78,19 @@ export const Rail = ({ onSearch, onOpenSettings, onOpenSync, onOpenShortcuts }: 
 
       <div className="rail-spacer" />
 
-      <button className="rail-btn" onClick={onOpenSync} aria-label={t('railSync')} title={t('railSync')} type="button">
+      <button
+        className="rail-btn"
+        onClick={onSyncNow}
+        aria-label={t('railSync')}
+        title={t('railSync')}
+        type="button"
+        disabled={syncState === 'syncing'}
+      >
         <RefreshCw size={16} className={cn(syncState === 'syncing' && 'spin')} />
       </button>
       <button
         className="rail-btn"
-        onClick={() => onOpenSettings()}
+        onClick={onOpenNotifications}
         aria-label={t('notifications')}
         title={t('notifications')}
         type="button"

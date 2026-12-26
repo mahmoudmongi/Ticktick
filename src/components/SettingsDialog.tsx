@@ -143,11 +143,34 @@ export const SettingsDialog = ({
 
   useEffect(() => {
     if (!open || !focus) return;
-    const target = focus === 'sync' ? '.sync-section' : `.set-section[data-key="${focus}"]`;
-    const timer = window.setTimeout(() => {
-      document.querySelector(`.modal ${target}`)?.scrollIntoView({ block: 'start' });
-    }, 80);
-    return () => window.clearTimeout(timer);
+    const selector = focus === 'sync' ? '.sync-section' : `.set-section[data-key="${focus}"]`;
+    let frame = 0;
+    let raf = 0;
+    // The modal mounts with an animation and the scroll container is whichever ancestor
+    // actually overflows, so find it and nudge until the section sits at the top.
+    const step = () => {
+      const target = document.querySelector<HTMLElement>(`.modal ${selector}`);
+      let scroller: HTMLElement | null = target?.parentElement ?? null;
+      while (scroller && scroller !== document.body) {
+        const overflow = getComputedStyle(scroller).overflowY;
+        if ((overflow === 'auto' || overflow === 'scroll') && scroller.scrollHeight > scroller.clientHeight + 4) break;
+        scroller = scroller.parentElement;
+      }
+      if (!scroller || scroller === document.body) scroller = null;
+      if (target) {
+        if (scroller) {
+          const delta = target.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+          if (Math.abs(delta) > 8) scroller.scrollTop += delta - 10;
+          if (Math.abs(delta) <= 14) return;
+        } else {
+          target.scrollIntoView({ block: 'start' });
+          return;
+        }
+      }
+      if (frame++ < 40) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
   }, [open, focus]);
   const [perm, setPerm] = useState<NotificationPermission>(
     typeof Notification === 'undefined' ? 'denied' : Notification.permission,

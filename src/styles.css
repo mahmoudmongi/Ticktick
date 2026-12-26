@@ -95,6 +95,14 @@ input, select, textarea { font: inherit; color: inherit; }
 }
 .app.has-detail { grid-template-columns: 54px var(--sidebar-w) minmax(0, 1fr) var(--detail-w); }
 
+/* the list panel is folded back to the icon rail until the brand mark is pressed */
+@media (min-width: 961px) {
+  .app.rail-only { grid-template-columns: 54px 0 minmax(0, 1fr); }
+  .app.rail-only.has-detail { grid-template-columns: 54px 0 minmax(0, 1fr) var(--detail-w); }
+  /* the track is zeroed, never display:none: a hidden grid item would shift every sibling column */
+  .app.rail-only .sidebar { min-width: 0; overflow: hidden; padding-inline: 0; border: 0; visibility: hidden; }
+}
+
 .workspace {
   display: flex;
   flex-direction: column;
@@ -129,6 +137,8 @@ input, select, textarea { font: inherit; color: inherit; }
 .brand-name { font-family: var(--font-display); font-weight: 700; font-size: 17px; line-height: 1.2; }
 .brand-sub { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sidebar .sidebar-x { display: none !important; margin-inline-start: auto; }
+.sidebar .sidebar-fold { display: grid; margin-inline-start: auto; color: var(--muted); }
+.sidebar .sidebar-fold:hover { color: var(--ink); }
 
 .nav-block { display: flex; flex-direction: column; gap: 1px; padding: 6px 0; }
 .nav-block + .nav-block { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 10px; }
@@ -895,7 +905,8 @@ input, select, textarea { font: inherit; color: inherit; }
 }
 
 @media (max-width: 960px) {
-  .app, .app.has-detail { grid-template-columns: minmax(0, 1fr); }
+  .app, .app.has-detail, .app.rail-only, .app.rail-only.has-detail { grid-template-columns: minmax(0, 1fr); }
+  .sidebar .sidebar-fold { display: none; }
   .rail { display: none; }
   .sidebar {
     position: fixed; inset-block: 0; inset-inline-start: 0;
@@ -1815,10 +1826,13 @@ input, select, textarea { font: inherit; color: inherit; }
 }
 .rail-brand {
   width: 30px; height: 30px; margin-bottom: 14px; flex: none;
-  display: grid; place-items: center; border-radius: 9px;
+  display: grid; place-items: center; border-radius: 9px; border: 0; padding: 0; cursor: pointer;
   background: linear-gradient(140deg, var(--accent), var(--accent-2));
   color: #fff; box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--accent) 70%, transparent);
+  transition: transform 0.18s var(--ease), box-shadow 0.18s var(--ease);
 }
+.rail-brand:hover { transform: translateY(-1px); box-shadow: 0 9px 20px -8px color-mix(in srgb, var(--accent) 80%, transparent); }
+.rail-brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .rail-btn {
   width: 32px; height: 32px; flex: none;
   display: grid; place-items: center; border: 0; border-radius: 9px;

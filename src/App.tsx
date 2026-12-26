@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useStore, useT } from './store';
 import { addDays, fmtDate, todayKey } from './lib/date';
 import { live } from './lib/select';
 import { isTyping } from './lib/utils';
-import { startSync } from './lib/sync';
-import { loadPublicConfig } from './lib/config';
+import { startSync, syncNow as runSync } from './lib/sync';
+import { activeClientId, loadPublicConfig } from './lib/config';
+import { authErrorKey } from './lib/errorText';
 import { buildPushItems, syncPushSchedule } from './lib/push';
 import { useReminders } from './hooks/useReminders';
 import { filterSummary, liveFilters } from './lib/filters';
@@ -36,6 +37,7 @@ import { cn } from './lib/utils';
 
 export default function App() {
   const t = useT();
+  const toast = useStore((s) => s.toast);
   const settings = useStore((s) => s.settings);
   const view = useStore((s) => s.view);
   const tasks = useStore((s) => s.tasks);
@@ -43,6 +45,25 @@ export default function App() {
   const projects = useStore((s) => s.projects);
   const filters = useStore((s) => s.filters);
   const selectedId = useStore((s) => s.selectedTaskId);
+  const sidebarOpen = (useStore((s) => s.settings.sidebar) ?? 'collapsed') === 'open';
+  const updateSettings = useStore((s) => s.updateSettings);
+  const toggleSidebar = useCallback(() => {
+    updateSettings({ sidebar: sidebarOpen ? 'collapsed' : 'open' });
+  }, [sidebarOpen, updateSettings]);
+  const syncNow = useCallback(async () => {
+    if (!activeClientId(useStore.getState())) {
+      setSettingsFocus('sync');
+      setSettingsOpen(true);
+      return;
+    }
+    try {
+      await runSync();
+      toast(t('syncedNow'), { tone: 'success' });
+    } catch (err) {
+      const code = err instanceof Error ? err.message : 'unknown';
+      toast(t(authErrorKey(code) ?? 'syncFailed'), { tone: 'danger' });
+    }
+  }, [t, toast]);
   const setView = useStore((s) => s.setView);
   const selectTask = useStore((s) => s.selectTask);
   const [navOpen, setNavOpen] = useState(false);
@@ -160,6 +181,11 @@ export default function App() {
         setSearchOpen((v) => !v);
         return;
       }
+      if (mod && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        toggleSidebar();
+        return;
+      }
       if (e.key === 'Escape') {
         if (searchOpen) setSearchOpen(false);
         else if (settingsOpen) setSettingsOpen(false);
@@ -209,7 +235,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [searchOpen, settingsOpen, shortcutsOpen, navOpen, selectTask, setView]);
+  }, [searchOpen, settingsOpen, shortcutsOpen, navOpen, selectTask, setView, toggleSidebar]);
 
   const meta = useMemo(() => {
     const alive = live(tasks);
@@ -308,15 +334,18 @@ export default function App() {
   }
 
   return (
-    <div className={cn('app', selectedId && 'has-detail', navOpen && 'nav-open')}>
+    <div className={cn('app', selectedId && 'has-detail', !sidebarOpen && 'rail-only', navOpen && 'nav-open')}>
       <Rail
+        sidebarOpen={sidebarOpen}
+        onToggleSidebar={toggleSidebar}
         onSearch={() => setSearchOpen(true)}
-        onOpenSettings={() => {
+        onSyncNow={syncNow}
+        onOpenNotifications={() => {
           setSettingsFocus('notifications');
           setSettingsOpen(true);
         }}
-        onOpenSync={() => {
-          setSettingsFocus('sync');
+        onOpenSettings={() => {
+          setSettingsFocus(null);
           setSettingsOpen(true);
         }}
         onOpenShortcuts={() => setShortcutsOpen(true)}
@@ -324,6 +353,7 @@ export default function App() {
       <Sidebar
         open={navOpen}
         onClose={() => setNavOpen(false)}
+        onToggleSidebar={toggleSidebar}
         onOpenSettings={() => {
           setSettingsFocus(null);
           setSettingsOpen(true);
