@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CalendarDays, CloudUpload, FileSpreadsheet, KeyRound, ListChecks, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react';
 import { useStore, useT } from '../store';
 import { connectGoogle } from '../lib/sync';
 import { activeClientId } from '../lib/config';
+import { requestToken } from '../lib/google';
 import { authErrorKey } from '../lib/errorText';
 import { Modal } from './ui';
 
@@ -13,14 +14,31 @@ export const WelcomeDialog = () => {
   const updateSettings = useStore((s) => s.updateSettings);
   const importTickTickCsv = useStore((s) => s.importTickTickCsv);
   const toast = useStore((s) => s.toast);
-  const hasClient = useStore((s) => Boolean(activeClientId(s)));
+  const clientId = useStore((s) => activeClientId(s));
+  const hasClient = Boolean(clientId);
   const connected = useStore((s) => Boolean(s.googleEmail));
   const [busy, setBusy] = useState<'google' | 'import' | null>(null);
+  // Google answers a silent request with access_denied while the OAuth project is still
+  // in Testing and this account is not a test user; offering the button would only
+  // dead-end in an "Access blocked" screen, so it is not offered at all.
+  const [googleBlocked, setGoogleBlocked] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   // an account that already syncs never sees the intro again
   const open = settings.onboarded !== true && !connected;
   const close = () => updateSettings({ onboarded: true });
+
+  useEffect(() => {
+    if (!clientId || !open) return;
+    let alive = true;
+    requestToken(clientId, true).catch((err) => {
+      const code = err instanceof Error ? err.message : '';
+      if (alive && (code === 'access_denied' || code === 'org_internal' || code === 'blocked')) setGoogleBlocked(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [clientId, open]);
 
   const startGoogle = async () => {
     setBusy('google');
@@ -77,13 +95,17 @@ export const WelcomeDialog = () => {
       </ul>
 
       <div className="welcome-actions">
-        {hasClient && (
+        {hasClient && !googleBlocked && (
           <button className="btn btn-primary" type="button" onClick={startGoogle} disabled={busy !== null}>
             {busy === 'google' ? <RefreshCw size={15} className="spin" /> : <CloudUpload size={15} />}
             {t('welcomeGoogle')}
           </button>
         )}
-        <button className={hasClient ? 'btn btn-ghost' : 'btn btn-primary'} type="button" onClick={close}>
+        <button
+          className={hasClient && !googleBlocked ? 'btn btn-ghost' : 'btn btn-primary'}
+          type="button"
+          onClick={close}
+        >
           {t('welcomeLocal')}
         </button>
         <button className="btn btn-ghost" type="button" onClick={() => fileRef.current?.click()} disabled={busy !== null}>
@@ -103,7 +125,9 @@ export const WelcomeDialog = () => {
         </button>
       </div>
 
-      <p className="set-hint">{hasClient ? t('welcomeLater') : t('googleNotConfigured')}</p>
+      <p className="set-hint">
+        {googleBlocked ? t('googleBlockedHint') : hasClient ? t('welcomeLater') : t('googleNotConfigured')}
+      </p>
       <p className="set-hint">{t('importTickTickHint')}</p>
       <p className="welcome-privacy">
         <ShieldCheck size={14} /> {t('privacyNote')}

@@ -132,6 +132,8 @@ const ar = {
   welcomeCodeSync: 'زامن بين أجهزتي بكود',
   welcomeImport: 'استورد مهامك من TickTick',
   welcomeLater: 'تقدر تربط جوجل في أي وقت من الإعدادات.',
+  googleBlockedHint:
+    'ربط Google مقفول للحسابات الجديدة على النسخة دي حاليًا (المشروع لسه في وضع الاختبار عند صاحبه) — كمّل عادي بكل الميزات على جهازك، وزامن أجهزتك بكود من غير أي حساب.',
   importTickTickHint: 'من TickTick: الإعدادات ← استيراد ← تصدير CSV، وارفع الملف هنا.',
   syncedToast: 'تمت المزامنة مع Google Drive',
   clientIdLabel: 'Google Client ID',
@@ -731,6 +733,8 @@ const en: Record<Key, string> = {
   welcomeCodeSync: 'Sync my devices with a code',
   welcomeImport: 'Import my TickTick tasks',
   welcomeLater: 'You can connect Google any time from Settings.',
+  googleBlockedHint:
+    'Google sign-in is closed to new accounts on this deployment right now (the OAuth project is still in Testing) — everything works on this device, and you can sync devices with a code and no account.',
   importTickTickHint: 'In TickTick: Settings → Import → Export CSV, then upload the file here.',
   syncedToast: 'Synced with Google Drive',
   clientIdLabel: 'Google Client ID',

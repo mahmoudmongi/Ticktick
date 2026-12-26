@@ -96,7 +96,7 @@ export const requestToken = async (clientId: string, silent = false): Promise<To
     const client = window.google!.accounts.oauth2.initTokenClient({
       client_id: clientId,
       scope: SCOPE,
-      prompt: silent ? '' : PROMPT_MANUAL,
+      prompt: silent ? 'none' : PROMPT_MANUAL,
       callback: async (resp) => {
         if (!resp.access_token) {
           reject(new Error(resp.error ?? 'no-token'));
@@ -113,7 +113,7 @@ export const requestToken = async (clientId: string, silent = false): Promise<To
       },
       error_callback: (err) => reject(new Error(err.type ?? 'oauth-error')),
     });
-    client.requestAccessToken({ prompt: silent ? '' : PROMPT_MANUAL });
+    client.requestAccessToken({ prompt: silent ? 'none' : PROMPT_MANUAL });
   });
 };
 
