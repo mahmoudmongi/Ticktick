@@ -857,7 +857,7 @@ const copyCode = async (value: string) => {
             )}
           </section>
 
-          <section className="set-section">
+          <section className="set-section" data-key="data">
             <h3>{t('dataTitle')}</h3>
             <div className="set-actions">
               <button
