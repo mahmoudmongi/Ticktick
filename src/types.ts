@@ -85,6 +85,8 @@ export interface Habit extends Syncable {
   log: Record<string, number>;
   /** dateKey -> short daily note */
   notes?: Record<string, string>;
+  /** dateKeys skipped on purpose: they neither break nor extend the streak */
+  frozen?: string[];
   /** HH:MM daily nudge; empty means no reminder */
   reminderTime?: string | null;
   createdAt: number;

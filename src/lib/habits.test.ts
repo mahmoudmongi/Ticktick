@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { habitLevel, habitMonth, habitMonthRate, habitStreak, habitYear } from './select.ts';
-import { fromKey, todayKey } from './date.ts';
+import { addDays, fromKey, todayKey } from './date.ts';
 
 const habit = (log: Record<string, number>) => ({ log }) as any;
 
@@ -55,4 +55,22 @@ test('the year graph keeps 26 aligned weeks ending with the current one', () => 
   assert.equal(fromKey(cells[181].key).getDay(), 5);
   assert.ok(cells.some((c) => c.isToday));
   assert.ok(cells.every((c) => c.level >= 0 && c.level <= 4));
+});
+
+test('a skipped day does not break the streak and does not extend it', () => {
+  const today = todayKey();
+  const h = habit({ [today]: 1, [addDays(today, -2)]: 1, [addDays(today, -3)]: 1 }) as any;
+  assert.equal(habitStreak(h), 1, 'yesterday missing breaks the run');
+  h.frozen = [addDays(today, -1)];
+  assert.equal(habitStreak(h), 3, 'the skipped day is walked over');
+  h.frozen = [addDays(today, -1), today];
+  assert.equal(habitStreak(h), 2, 'a skipped today still counts the days before it');
+});
+
+test('month cells carry the freeze flag so the grid can mark them', () => {
+  const h = habit({}) as any;
+  h.frozen = [addDays(todayKey(), -1)];
+  const cells = habitMonth(h, 6, 5);
+  assert.equal(cells.filter((c) => c.frozen).length, 1);
+  assert.equal(habitYear(h, 6, 26).filter((c) => c.frozen).length, 1);
 });

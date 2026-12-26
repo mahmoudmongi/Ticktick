@@ -187,11 +187,17 @@ export const habitTarget = (habit: Habit) => Math.max(1, habit.perDay ?? 1);
 
 export const habitDayDone = (habit: Habit, key: string) => (habit.log[key] ?? 0) >= habitTarget(habit);
 
+export const habitFrozen = (habit: Habit, key: string) => (habit.frozen ?? []).includes(key);
+
 export const habitStreak = (habit: Habit) => {
   let key = todayKey();
   if (!habitDayDone(habit, key)) key = addDays(key, -1);
   let streak = 0;
   for (let i = 0; i < 400; i++) {
+    if (habitFrozen(habit, key)) {
+      key = addDays(key, -1);
+      continue;
+    }
     if (habitDayDone(habit, key)) {
       streak++;
       key = addDays(key, -1);
@@ -204,7 +210,13 @@ export const habitWeek = (habit: Habit, weekStart: 0 | 6) => {
   const start = startOfWeek(todayKey(), weekStart);
   return Array.from({ length: 7 }, (_, i) => {
     const key = addDays(start, i);
-    return { key, done: habitDayDone(habit, key), isToday: key === todayKey(), isFuture: key > todayKey() };
+    return {
+      key,
+      done: habitDayDone(habit, key),
+      frozen: habitFrozen(habit, key),
+      isToday: key === todayKey(),
+      isFuture: key > todayKey(),
+    };
   });
 };
 
@@ -212,7 +224,13 @@ export const habitMonth = (habit: Habit, weekStart: 0 | 6, weeks = 5) => {
   const start = addDays(startOfWeek(todayKey(), weekStart), -7 * (weeks - 1));
   return Array.from({ length: weeks * 7 }, (_, i) => {
     const key = addDays(start, i);
-    return { key, done: habitDayDone(habit, key), isToday: key === todayKey(), isFuture: key > todayKey() };
+    return {
+      key,
+      done: habitDayDone(habit, key),
+      frozen: habitFrozen(habit, key),
+      isToday: key === todayKey(),
+      isFuture: key > todayKey(),
+    };
   });
 };
 

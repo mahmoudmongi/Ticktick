@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, Flame, Minus, Plus } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Flame, Minus, Plus, Snowflake } from 'lucide-react';
 import { useStore, useT } from '../store';
 import { cn } from '../lib/utils';
 import { allDayNames, fromKey, monthMatrix, monthName, todayKey } from '../lib/date';
@@ -12,6 +12,7 @@ export const HabitDetail = ({ habitId, onClose }: { habitId: string | null; onCl
   const weekStart = useStore((s) => s.settings.weekStart);
   const habits = useStore((s) => s.habits);
   const toggleHabitDay = useStore((s) => s.toggleHabitDay);
+  const toggleHabitFreeze = useStore((s) => s.toggleHabitFreeze);
   const bumpHabit = useStore((s) => s.bumpHabit);
   const updateHabit = useStore((s) => s.updateHabit);
 
@@ -36,6 +37,7 @@ export const HabitDetail = ({ habitId, onClose }: { habitId: string | null; onCl
     : 0;
   const target = habitTarget(habit);
   const selectedCount = habit.log[selected] ?? 0;
+  const selectedFrozen = (habit.frozen ?? []).includes(selected);
 
   const shift = (delta: number) => {
     const d = new Date(cursor.y, cursor.m + delta, 1);
@@ -81,6 +83,7 @@ export const HabitDetail = ({ habitId, onClose }: { habitId: string | null; onCl
           const outside = day.getMonth() !== cursor.m;
           const count = habit.log[key] ?? 0;
           const done = count >= target;
+          const frozen = (habit.frozen ?? []).includes(key);
           return (
             <button
               key={key}
@@ -89,6 +92,7 @@ export const HabitDetail = ({ habitId, onClose }: { habitId: string | null; onCl
                 'habit-cal-day',
                 outside && 'is-outside',
                 done && 'on',
+                frozen && 'is-frozen',
                 key === todayKey() && 'is-today',
                 key === selected && 'is-selected',
                 key > todayKey() && 'is-future',
@@ -100,7 +104,9 @@ export const HabitDetail = ({ habitId, onClose }: { habitId: string | null; onCl
               }}
             >
               {day.getDate()}
-              {done ? (
+              {frozen ? (
+                <Snowflake size={8} strokeWidth={3} className="habit-cal-check" />
+              ) : done ? (
                 <Check size={8} strokeWidth={4} className="habit-cal-check" />
               ) : count > 0 ? (
                 <span className="habit-cal-part">{count}</span>
@@ -141,7 +147,14 @@ export const HabitDetail = ({ habitId, onClose }: { habitId: string | null; onCl
         <span className="meta-text">
           {monthName(cursor.m, lang)} · {t('habitMonthShort', { n: rate })}
         </span>
-        {selected <= todayKey() && (
+        <button
+          className={cn('btn btn-ghost sm', selectedFrozen && 'is-on')}
+          type="button"
+          onClick={() => toggleHabitFreeze(habit.id, selected)}
+        >
+          <Snowflake size={12} /> {selectedFrozen ? t('habitUnfreeze') : t('habitFreeze')}
+        </button>
+        {selected <= todayKey() && !selectedFrozen && (
           <div className="habit-counter">
             <button
               className="icon-btn sm"

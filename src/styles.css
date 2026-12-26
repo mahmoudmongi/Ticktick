@@ -1971,3 +1971,10 @@ input, select, textarea { font: inherit; color: inherit; }
 .heat-cell.l4 { background: var(--hc, var(--accent)); }
 .heat-cell.is-today { border-color: var(--ink); }
 .heat-cell.is-future { opacity: 0.35; }
+
+.habit-cal-day.is-frozen {
+  background: color-mix(in srgb, var(--hc, var(--accent)) 10%, var(--surface-2));
+  border-style: dashed; border-color: color-mix(in srgb, var(--hc, var(--accent)) 45%, var(--line));
+  color: color-mix(in srgb, var(--hc, var(--accent)) 75%, var(--ink));
+}
+.habit-heat-grid .heat-cell.is-frozen { outline: 1px dashed color-mix(in srgb, var(--hc, var(--accent)) 60%, var(--line)); outline-offset: -1px; }

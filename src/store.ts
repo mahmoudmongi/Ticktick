@@ -191,6 +191,7 @@ interface State {
   addProject: (name: string, color: string, icon: string) => string;
   updateProject: (id: string, patch: Partial<Project>) => void;
   deleteProject: (id: string) => void;
+  duplicateProject: (id: string) => string | null;
 
   addFilter: (input: Omit<SavedFilter, 'id' | 'updatedAt' | 'deletedAt' | 'createdAt'>) => string;
   updateFilter: (id: string, patch: Partial<SavedFilter>) => void;
@@ -224,6 +225,7 @@ interface State {
   deleteHabit: (id: string) => void;
   toggleHabitDay: (id: string, dateKey: string) => void;
   bumpHabit: (id: string, dateKey: string, delta: number) => void;
+  toggleHabitFreeze: (id: string, dateKey: string) => void;
 
   logSession: (minutes: number, taskId: string | null) => void;
   updateSettings: (patch: Partial<Settings>) => void;
@@ -577,6 +579,39 @@ export const useStore = create<State>()(
           };
         }),
 
+      duplicateProject: (id) => {
+        const source = get().projects.find((p) => p.id === id && !p.deletedAt);
+        if (!source) return null;
+        const projectId = uid();
+        const ts = now();
+        const tasks = get()
+          .tasks.filter((t) => t.projectId === id && !t.deletedAt)
+          .map<Task>((task) => ({
+            ...task,
+            id: uid(),
+            projectId,
+            createdAt: ts,
+            updatedAt: ts,
+            deletedAt: null,
+            attachments: [],
+          }));
+        set((s) => ({
+          projects: [
+            ...s.projects,
+            {
+              ...source,
+              id: projectId,
+              name: `${source.name} (${tr(s.settings.lang, 'copySuffix')})`,
+              order: s.projects.length,
+              updatedAt: ts,
+              deletedAt: null,
+            },
+          ],
+          tasks: [...tasks, ...s.tasks],
+        }));
+        return projectId;
+      },
+
       addTemplate: (input) => {
         const ts = now();
         const id = uid();
@@ -786,6 +821,19 @@ export const useStore = create<State>()(
             if ((log[dateKey] ?? 0) >= target) delete log[dateKey];
             else log[dateKey] = target;
             return { ...h, log, updatedAt: now() };
+          }),
+        })),
+
+      toggleHabitFreeze: (id, dateKey) =>
+        set((s) => ({
+          habits: s.habits.map((h) => {
+            if (h.id !== id) return h;
+            const frozen = h.frozen ?? [];
+            return {
+              ...h,
+              frozen: frozen.includes(dateKey) ? frozen.filter((d) => d !== dateKey) : [...frozen, dateKey],
+              updatedAt: now(),
+            };
           }),
         })),
 

@@ -6,6 +6,7 @@ import {
   CalendarClock,
   CalendarDays,
   CheckCircle2,
+  Copy,
   Grid2x2,
   Inbox,
   Layers,
@@ -48,6 +49,7 @@ export const Sidebar = ({ open, onClose, onOpenSettings, onOpenSync }: Props) =>
   const addProject = useStore((s) => s.addProject);
   const updateProject = useStore((s) => s.updateProject);
   const deleteProject = useStore((s) => s.deleteProject);
+  const duplicateProject = useStore((s) => s.duplicateProject);
   const toast = useStore((s) => s.toast);
   const googleEmail = useStore((s) => s.googleEmail);
   const syncState = useStore((s) => s.syncState);
@@ -233,6 +235,19 @@ export const Sidebar = ({ open, onClose, onOpenSettings, onOpenSync }: Props) =>
                       }}
                     >
                       <Pencil size={14} /> {t('renameProject')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const created = duplicateProject(p.id);
+                        setMenuFor(null);
+                        if (created) {
+                          go({ type: 'project', id: created });
+                          toast(t('duplicatedProjectToast'), { tone: 'success' });
+                        }
+                      }}
+                    >
+                      <Copy size={14} /> {t('duplicateProject')}
                     </button>
                     <button
                       type="button"
