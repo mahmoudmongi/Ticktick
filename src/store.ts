@@ -48,8 +48,13 @@ const seedProjects: Project[] = [
 const seedTasks = (): Task[] => {
   const t = todayKey();
   const base = now();
+  // Deterministic ids: two devices that both start from the sample data merge into one
+  // set instead of showing every sample task twice after a sync.
+  let seq = 0;
+  let subSeq = 0;
+  const sub = (title: string, done = false) => ({ id: `seed-sub-${++subSeq}`, title, done });
   const mk = (partial: Partial<Task> & { title: string; projectId: string }): Task => ({
-    id: uid(),
+    id: `seed-task-${++seq}`,
     updatedAt: base,
     deletedAt: null,
     notes: '',
@@ -78,11 +83,7 @@ const seedTasks = (): Task[] => {
       priority: 3,
       tags: ['عمل', 'عرض'],
       notes: 'نراجع الأرقام قبل الاجتماع، ونضيف شريحة الخطة القادمة.',
-      subtasks: [
-        { id: uid(), title: 'تحديث أرقام الربع', done: true },
-        { id: uid(), title: 'تصميم الشرائح', done: true },
-        { id: uid(), title: 'تجهيز نسخة PDF', done: false },
-      ],
+      subtasks: [sub('تحديث أرقام الربع', true), sub('تصميم الشرائح', true), sub('تجهيز نسخة PDF')],
       estimate: 2,
       duration: 90,
       reminder: 30,
@@ -105,11 +106,7 @@ const seedTasks = (): Task[] => {
       projectId: 'p_shop',
       due: addDays(t, 2),
       priority: 1,
-      subtasks: [
-        { id: uid(), title: 'لبن وزبادي', done: false },
-        { id: uid(), title: 'خضار', done: false },
-        { id: uid(), title: 'قهوة', done: false },
-      ],
+      subtasks: [sub('لبن وزبادي'), sub('خضار'), sub('قهوة')],
     }),
     mk({ title: 'تسليم واجب الإحصاء', projectId: 'p_study', due: addDays(t, 3), priority: 3, tags: ['جامعة'] }),
     mk({ title: 'تحديث السيرة الذاتية', projectId: 'p_personal', due: addDays(t, -2), priority: 2 }),
@@ -136,7 +133,7 @@ const seedHabits = (): Habit[] => {
     }
     if (i !== 3) log[t] = d.perDay ?? 1;
     return {
-      id: uid(),
+      id: `seed-habit-${i + 1}`,
       name: d.name,
       color: colors[i],
       icon: d.icon,
