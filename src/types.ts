@@ -184,6 +184,8 @@ export interface Settings {
   sidebar?: 'collapsed' | 'open';
   /** the welcome screen was answered once */
   onboarded?: boolean;
+  /** account-free sync: the code is the key to a copy stored by the Worker */
+  syncCode?: string;
 }
 
 export interface CalendarFeed {

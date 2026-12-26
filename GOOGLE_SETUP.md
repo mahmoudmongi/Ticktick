@@ -5,6 +5,34 @@
 > التطبيق يستخدم **Google Identity Services** (نوع Web application) — أي أنه يحتاج
 > **Authorized JavaScript origins** فقط، ولا يحتاج Redirect URI ولا Client secret.
 
+## أهم خطوة: النشر (Publish app) — سبب «Error 403: access_denied» عند أي مستخدم جديد
+
+لو أي حد غيرك فتح التطبيق وضغط «المتابعة بحساب Google» وظهر له:
+
+> **Access blocked: My ToDo List has not completed the Google verification process**
+> أو `Error 403: access_denied`
+
+فالسبب مش الكود ولا الرابط — السبب إن مشروع الـOAuth لسه في **Testing**، والوضع ده بيسمح
+بـ **100 بريد فقط** مسجّلين يدويًا في **Audience ← Test users**. أي بريد تاني بيترفض من Google
+قبل ما يوصل للتطبيق.
+
+**الحل بدقيقتين (لمرة واحدة):** Google Auth Platform ← **Audience** ← **Publish app**
+← تأكيد. الحالة تتحول من `Testing` إلى **`In production`**، وبعدها **أي بريد في العالم** يربط
+Drive بضغطة واحدة.
+
+- النطاقات المستخدمة (`drive.appdata`, `userinfo.email`, `openid`) كلها **غير حساسة**
+  عند Google، فالنشر لا يحتاج مراجعة ولا CASA — مجرد ضغطة.
+- متحتاجش تحذف Test users؛ بتفضل زي ما هي.
+- لو الزر رمى رسالة `origin_mismatch` بدل كده، يبقى المشكلة في **Authorized JavaScript origins**
+  (شوف «أخطاء شائعة» تحت).
+- لو Google طلبت تحقق ملكية الدومين قبل النشر، اتبع قسم
+  «النشر للعام: Publishing status → In production» تحت.
+
+### ولو مش عايز/مش قادر تنشر دلوقتي
+
+التطبيق عنده **مزامنة بكود بدون أي حساب** (الإعدادات ← «مزامنة بكود»): كود سرّي بيتخزن على
+الـWorker، وأي جهاز تكتب فيه نفس الكود يلاقي مهامك. مش محتاج Google ولا تحقق ولا بريد.
+
 ## نسختان من الإعداد
 
 | الحالة | مين يعمل الآتي |

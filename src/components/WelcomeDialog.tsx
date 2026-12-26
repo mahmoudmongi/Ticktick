@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { CalendarDays, CloudUpload, FileSpreadsheet, ListChecks, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react';
+import { CalendarDays, CloudUpload, FileSpreadsheet, KeyRound, ListChecks, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react';
 import { useStore, useT } from '../store';
 import { connectGoogle } from '../lib/sync';
 import { activeClientId } from '../lib/config';
@@ -89,6 +89,17 @@ export const WelcomeDialog = () => {
         <button className="btn btn-ghost" type="button" onClick={() => fileRef.current?.click()} disabled={busy !== null}>
           {busy === 'import' ? <RefreshCw size={15} className="spin" /> : <FileSpreadsheet size={15} />}
           {t('welcomeImport')}
+        </button>
+        <button
+          className="btn btn-ghost"
+          type="button"
+          onClick={() => {
+            close();
+            window.dispatchEvent(new CustomEvent('maham:settings', { detail: 'sync' }));
+          }}
+        >
+          <KeyRound size={15} />
+          {t('welcomeCodeSync')}
         </button>
       </div>
 

@@ -242,3 +242,69 @@ test('a pasted meta tag is injected into the shell and reported by the config en
   };
   assert.equal(config.siteVerification, 'tag');
 });
+
+const memoryKv = () => {
+  const store = new Map<string, string>();
+  return {
+    get: async (key: string) => store.get(key) ?? null,
+    put: async (key: string, value: string) => void store.set(key, value),
+    delete: async (key: string) => void store.delete(key),
+    list: async () => ({ keys: [...store.keys()].map((name) => ({ name })) }),
+  };
+};
+
+test('a sync code stores, versions and returns the copy without any account', async () => {
+  const env = { ...(assets() as object), PUSH: memoryKv() } as never;
+  const code = 'a'.repeat(24);
+  const url = `https://app.test/api/vault/${code}`;
+
+  const empty = await worker.fetch(new Request(url), env);
+  assert.equal(empty.status, 404);
+
+  const put = (body: unknown) =>
+    worker.fetch(new Request(url, { method: 'PUT', body: JSON.stringify(body) }), env);
+
+  const first = await put({ baseRev: 0, snapshot: { tasks: [{ id: 't1' }] } });
+  assert.equal(first.status, 200);
+  assert.equal(((await first.json()) as { rev: number }).rev, 1);
+
+  const read = await worker.fetch(new Request(url), env);
+  const doc = (await read.json()) as { rev: number; snapshot: { tasks: { id: string }[] } };
+  assert.equal(doc.rev, 1);
+  assert.deepEqual(doc.snapshot.tasks, [{ id: 't1' }]);
+
+  // a stale writer is handed the newer copy instead of overwriting it
+  const stale = await put({ baseRev: 0, snapshot: { tasks: [] } });
+  assert.equal(stale.status, 409);
+  const conflict = (await stale.json()) as { doc: { rev: number } };
+  assert.equal(conflict.doc.rev, 1);
+
+  const second = await put({ baseRev: 1, snapshot: { tasks: [{ id: 't1' }, { id: 't2' }] } });
+  assert.equal(((await second.json()) as { rev: number }).rev, 2);
+});
+
+test('the vault refuses short codes, junk bodies and oversized payloads', async () => {
+  const env = { ...(assets() as object), PUSH: memoryKv() } as never;
+  assert.equal((await worker.fetch(new Request('https://app.test/api/vault/abc'), env)).status, 400);
+
+  const short = await worker.fetch(
+    new Request('https://app.test/api/vault/abc', { method: 'PUT', body: '{"snapshot":{}}' }),
+    env,
+  );
+  assert.equal(short.status, 400);
+
+  const url = `https://app.test/api/vault/${'b'.repeat(24)}`;
+  const noSnapshot = await worker.fetch(new Request(url, { method: 'PUT', body: '{}' }), env);
+  assert.equal(noSnapshot.status, 400);
+
+  const broken = await worker.fetch(new Request(url, { method: 'PUT', body: '{oops' }), env);
+  assert.equal(broken.status, 400);
+
+  const huge = await worker.fetch(
+    new Request(url, { method: 'PUT', body: JSON.stringify({ snapshot: { pad: 'x'.repeat(4_000_100) } }) }),
+    env,
+  );
+  assert.equal(huge.status, 413);
+
+  assert.equal((await worker.fetch(new Request(url, { method: 'DELETE' }), env)).status, 405);
+});

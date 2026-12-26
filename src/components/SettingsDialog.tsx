@@ -9,6 +9,7 @@ import {
   ExternalLink,
   FileSpreadsheet,
   HardDriveDownload,
+  KeyRound,
   Keyboard,
   LogOut,
   Plus,
@@ -20,13 +21,14 @@ import {
 import { useStore, useT } from '../store';
 import { buildPushItems, disablePush, enablePush, pushPermission, pushSupported, sendTestPush, syncPushSchedule } from '../lib/push';
 import { live } from '../lib/select';
-import { connectGoogle, syncNow } from '../lib/sync';
+import { connectGoogle, syncByCodeNow, syncNow } from '../lib/sync';
 import { ensureToken, forgetToken } from '../lib/google';
 import { listBackups, restoreBackup, type DriveFile } from '../lib/drive';
 import { downloadFile } from '../lib/utils';
 import { toTickTickCsv } from '../lib/exportCsv';
 import { authErrorKey } from '../lib/errorText';
 import { cn } from '../lib/utils';
+import { cleanSyncCode, newSyncCode } from '../lib/vault';
 import { ConfirmDialog, Modal, Segmented } from './ui';
 import { todayKey } from '../lib/date';
 import { useInstall } from '../hooks/useInstall';
@@ -62,6 +64,9 @@ export const SettingsDialog = ({
   const syncState = useStore((s) => s.syncState);
   const syncError = useStore((s) => s.syncError);
   const setSyncMeta = useStore((s) => s.setSyncMeta);
+  const syncCode = useStore((s) => s.settings.syncCode ?? '');
+  const setSyncCode = useStore((s) => s.setSyncCode);
+  const codeSyncAt = useStore((s) => s.codeSyncAt);
   const snapshot = useStore((s) => s.snapshot);
   const applySnapshot = useStore((s) => s.applySnapshot);
   const resetAll = useStore((s) => s.resetAll);
@@ -73,6 +78,7 @@ export const SettingsDialog = ({
   const [error, setError] = useState<string | null>(null);
   const [backups, setBackups] = useState<DriveFile[]>([]);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [codeInput, setCodeInput] = useState('');
   const [pushError, setPushError] = useState<string | null>(null);
   const [feedName, setFeedName] = useState('');
   const [feedUrl, setFeedUrl] = useState('');
@@ -207,6 +213,63 @@ export const SettingsDialog = ({
       const code = err instanceof Error ? err.message : 'error';
       const key = authErrorKey(code);
       setError(key ? t(key) : code);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+const copyCode = async (value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast(t('codeSyncCopied'), { tone: 'success' });
+    } catch {
+      toast(t('codeSyncHint'), { tone: 'info' });
+    }
+  };
+
+  const createCode = async () => {
+    const code = newSyncCode();
+    setSyncCode(code);
+    setError(null);
+    setBusy(true);
+    try {
+      await syncByCodeNow();
+      await copyCode(code);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const joinCode = async () => {
+    const code = cleanSyncCode(codeInput);
+    if (code.length < 12) {
+      setError(t('codeSyncBad'));
+      return;
+    }
+    setSyncCode(code);
+    setCodeInput('');
+    setError(null);
+    setBusy(true);
+    try {
+      await syncByCodeNow();
+      toast(t('syncedToast'), { tone: 'success' });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const pullCode = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await syncByCodeNow();
+      toast(t('syncedToast'), { tone: 'success' });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'error');
     } finally {
       setBusy(false);
     }
@@ -574,6 +637,56 @@ export const SettingsDialog = ({
               {t('syncTitle')} <span className={cn('dot', syncState === 'ok' && 'ok', syncState === 'error' && 'err', syncState === 'syncing' && 'pulse')} />
             </h3>
             <p className="set-note">{t('syncExplain')}</p>
+
+            <div className="code-sync">
+              <div className="code-sync-head">
+                <KeyRound size={15} />
+                <strong>{t('codeSyncTitle')}</strong>
+              </div>
+              <p className="set-hint">{t('codeSyncHint')}</p>
+              {syncCode ? (
+                <>
+                  <div className="code-row">
+                    <code dir="ltr">{syncCode}</code>
+                    <button className="btn btn-ghost sm" type="button" onClick={() => void copyCode(syncCode)}>
+                      <Copy size={13} /> {t('copy')}
+                    </button>
+                    <button className="btn btn-ghost sm" type="button" onClick={() => void pullCode()} disabled={busy}>
+                      {busy ? <RefreshCw size={13} className="spin" /> : <RefreshCw size={13} />} {t('codeSyncNow')}
+                    </button>
+                    <button className="btn btn-ghost sm" type="button" onClick={() => setSyncCode(null)}>
+                      <Trash2 size={13} /> {t('codeSyncUnlink')}
+                    </button>
+                  </div>
+                  <p className="set-hint">
+                    {t('codeSyncLast')}: {codeSyncAt ? fmtWhen(codeSyncAt) : t('codeSyncNever')}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <div className="code-row">
+                    <button className="btn btn-primary sm" type="button" onClick={() => void createCode()} disabled={busy}>
+                      {busy ? <RefreshCw size={14} className="spin" /> : <KeyRound size={14} />} {t('codeSyncCreate')}
+                    </button>
+                  </div>
+                  <div className="code-row">
+                    <input
+                      className="input"
+                      value={codeInput}
+                      dir="ltr"
+                      placeholder={t('codeSyncPlaceholder')}
+                      onChange={(e) => setCodeInput(e.target.value)}
+                    />
+                    <button className="btn btn-ghost sm" type="button" onClick={() => void joinCode()} disabled={busy || !codeInput.trim()}>
+                      {t('codeSyncJoin')}
+                    </button>
+                  </div>
+                </>
+              )}
+              <p className="set-hint">{t('codeSyncSecret')}</p>
+            </div>
+
+            <p className="set-note">{t('syncOrGoogle')}</p>
 
             {googleEmail ? (
               <>

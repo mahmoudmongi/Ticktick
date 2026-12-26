@@ -146,6 +146,15 @@ export default function App() {
     }
   }, [setView, selectTask]);
 
+  useEffect(() => {
+    const open = (event: Event) => {
+      setSettingsFocus((event as CustomEvent<string | undefined>).detail ?? null);
+      setSettingsOpen(true);
+    };
+    window.addEventListener('maham:settings', open);
+    return () => window.removeEventListener('maham:settings', open);
+  }, []);
+
   // Keep the Worker's reminder list in step with the local tasks when push is on.
   useEffect(() => {
     if (!settings.pushEnabled) return;

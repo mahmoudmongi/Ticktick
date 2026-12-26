@@ -4,6 +4,7 @@ import { STORE_KEY, useStore } from '../store';
 import { attachmentsPendingUpload, readAttachment, setAttachmentRemoteLoader } from './attachments';
 import { downloadAttachmentBytes, pruneOrphanFiles, uploadAttachment } from './attachmentSync';
 import { activeClientId } from './config';
+import { pullVault, pushVault } from './vault';
 
 let busy = false;
 let suspendUntil = 0;
@@ -100,6 +101,51 @@ const runSync = async (): Promise<void> => {
   }
 };
 
+/** Account-free round: read the code's copy, merge it in, write the result back. */
+const runVaultSync = async (): Promise<void> => {
+  const state = useStore.getState();
+  const code = state.settings.syncCode;
+  if (!code) throw new Error('no-sync-code');
+  if (!navigator.onLine) {
+    state.setSyncMeta({ syncState: 'error', syncError: 'offline' });
+    throw new Error('offline');
+  }
+  if (busy) return;
+  busy = true;
+  state.setSyncMeta({ syncState: 'syncing', syncError: null });
+  try {
+    const remote = await pullVault(code);
+    if (remote) {
+      suspendUntil = Date.now() + 2000;
+      useStore.getState().applySnapshot(remote.snapshot);
+    }
+    let write = await pushVault(code, useStore.getState().snapshot(), remote?.rev ?? 0);
+    if (write.conflict) {
+      useStore.getState().applySnapshot(write.conflict.snapshot);
+      write = await pushVault(code, useStore.getState().snapshot(), write.conflict.rev);
+      if (write.conflict) throw new Error('vault-conflict');
+    }
+    useStore.getState().setSyncMeta({
+      syncState: 'ok',
+      syncError: null,
+      codeSyncAt: write.updatedAt,
+      lastBackupAt: write.updatedAt,
+    });
+  } catch (err) {
+    useStore.getState().setSyncMeta({
+      syncState: 'error',
+      syncError: err instanceof Error ? err.message : 'unknown',
+    });
+    throw err;
+  } finally {
+    busy = false;
+  }
+};
+
+export const syncByCodeNow = async (): Promise<void> => {
+  await runVaultSync();
+};
+
 export const syncNow = async (): Promise<void> => {
   try {
     await runSync();
@@ -114,14 +160,21 @@ export const syncNow = async (): Promise<void> => {
   }
 };
 
+/** True when some transport is configured: a Google account or an account-free code. */
+export const hasTransport = (): boolean =>
+  Boolean(activeClientId(useStore.getState()) || useStore.getState().settings.syncCode);
+
 export const scheduleSync = (delay = 6000) => {
   const state = useStore.getState();
-  if (!state.autoSync || !activeClientId(state)) return;
+  if (!state.autoSync || !hasTransport()) return;
   if (Date.now() < suspendUntil) return;
   if (timer) window.clearTimeout(timer);
   timer = window.setTimeout(() => {
     timer = null;
-    syncNow().catch(() => undefined);
+    const now = useStore.getState();
+    // a connected Google account wins; otherwise fall back to the code copy
+    const run = activeClientId(now) ? syncNow() : syncByCodeNow();
+    run.catch(() => undefined);
   }, delay);
 };
 
@@ -155,10 +208,11 @@ export const startSync = () => {
   });
   window.setInterval(() => scheduleSync(0), 120_000);
   const state = useStore.getState();
-  if (activeClientId(state) && state.autoSync) {
+  if (state.autoSync && hasTransport()) {
     window.setTimeout(() => {
       if (!navigator.onLine) return;
-      syncNow().catch(() => undefined);
+      const now = useStore.getState();
+      (activeClientId(now) ? syncNow() : syncByCodeNow()).catch(() => undefined);
     }, 2000);
   }
   window.addEventListener('online', poke);

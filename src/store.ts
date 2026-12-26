@@ -171,6 +171,8 @@ interface State {
   googleEmail: string | null;
   autoSync: boolean;
   lastBackupAt: number | null;
+  /** last successful account-free sync */
+  codeSyncAt: number | null;
   syncState: 'idle' | 'syncing' | 'error' | 'ok';
   syncError: string | null;
 
@@ -241,7 +243,12 @@ interface State {
   toast: (message: string, opts?: Omit<Toast, 'id' | 'message'>) => void;
   dismissToast: (id: string) => void;
 
-  setSyncMeta: (patch: Partial<Pick<State, 'googleClientId' | 'googleEmail' | 'autoSync' | 'lastBackupAt' | 'syncState' | 'syncError'>>) => void;
+  setSyncMeta: (
+    patch: Partial<
+      Pick<State, 'googleClientId' | 'googleEmail' | 'autoSync' | 'lastBackupAt' | 'codeSyncAt' | 'syncState' | 'syncError'>
+    >,
+  ) => void;
+  setSyncCode: (code: string | null) => void;
   setBuiltinClientId: (id: string) => void;
   /** imports a TickTick CSV export; returns how many tasks landed */
   importTickTickCsv: (text: string) => number;
@@ -340,6 +347,7 @@ const initial = () => ({
   googleEmail: null,
   autoSync: true,
   lastBackupAt: null,
+  codeSyncAt: null,
   syncState: 'idle' as const,
   syncError: null,
 });
@@ -934,6 +942,8 @@ export const useStore = create<State>()(
       dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
 
       setSyncMeta: (patch) => set(patch),
+      setSyncCode: (code) =>
+        set((s) => ({ settings: { ...s.settings, syncCode: code ?? undefined }, codeSyncAt: code ? s.codeSyncAt : null })),
       setBuiltinClientId: (id) => set({ builtinClientId: id }),
 
       importTickTickCsv: (text) => {
@@ -1027,6 +1037,7 @@ export const useStore = create<State>()(
         googleEmail: s.googleEmail,
         autoSync: s.autoSync,
         lastBackupAt: s.lastBackupAt,
+        codeSyncAt: s.codeSyncAt,
       }),
       // A partially written or hand-edited store used to take the whole app down with it,
       // so anything shaped wrongly falls back to the defaults instead of reaching a view.

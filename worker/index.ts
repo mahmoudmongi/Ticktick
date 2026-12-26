@@ -293,6 +293,57 @@ const handleFeed = async (url: URL): Promise<Response> => {
   return json({ events: parseIcs(text) });
 };
 
+/** Codes are generated client-side (24 hex chars); anything else is a typo or a probe. */
+const VAULT_CODE = /^[a-z0-9]{12,64}$/i;
+const VAULT_MAX_BYTES = 4_000_000;
+
+/**
+ * Account-free sync: the code itself is the secret, so a copy on another device only
+ * needs the code. Writes are versioned so two devices editing offline merge instead of
+ * overwriting each other.
+ */
+const handleVault = async (request: Request, env: Env, url: URL): Promise<Response> => {
+  const code = url.pathname.slice('/api/vault/'.length);
+  if (!VAULT_CODE.test(code)) return json({ error: 'bad-code' }, 400);
+  const key = `vault:${code.toLowerCase()}`;
+  const notFound = json({ error: 'empty' }, 404);
+
+  if (request.method === 'GET') {
+    const raw = await env.PUSH.get(key);
+    if (!raw) return notFound;
+    return new Response(raw, {
+      headers: { ...JSON_HEADERS, ...CORS, 'cache-control': 'no-store' },
+    });
+  }
+
+  if (request.method !== 'PUT') return json({ error: 'method' }, 405);
+
+  const text = await request.text();
+  if (text.length > VAULT_MAX_BYTES) return json({ error: 'too-large' }, 413);
+  let body: { baseRev?: unknown; snapshot?: unknown };
+  try {
+    body = JSON.parse(text) as { baseRev?: unknown; snapshot?: unknown };
+  } catch {
+    return json({ error: 'bad-json' }, 400);
+  }
+  if (!body || typeof body !== 'object' || typeof body.snapshot !== 'object' || body.snapshot === null) {
+    return json({ error: 'bad-body' }, 400);
+  }
+
+  const raw = await env.PUSH.get(key);
+  const current = raw ? (JSON.parse(raw) as { rev?: number }) : null;
+  const rev = typeof current?.rev === 'number' ? current.rev : 0;
+  const baseRev = typeof body.baseRev === 'number' ? body.baseRev : rev;
+  if (baseRev !== rev) {
+    // the other device moved on; hand back its copy so the caller can merge and retry
+    return json({ error: 'conflict', doc: current }, 409);
+  }
+
+  const doc = { rev: rev + 1, updatedAt: Date.now(), snapshot: body.snapshot };
+  await env.PUSH.put(key, JSON.stringify(doc));
+  return json({ rev: doc.rev, updatedAt: doc.updatedAt });
+};
+
 /** The variable may hold the meta tag, the bare token, or the google<token>.html file name. */
 const siteVerification = (env: Env): { mode: 'tag' | 'file' | null; token: string; file: string } => {
   const raw = env.GOOGLE_SITE_VERIFICATION?.trim();
@@ -323,6 +374,13 @@ export default {
     if (url.pathname === '/api/ics') {
       try {
         return await handleFeed(url);
+      } catch (error) {
+        return json({ error: error instanceof Error ? error.message : 'error' }, 500);
+      }
+    }
+    if (url.pathname.startsWith('/api/vault/')) {
+      try {
+        return await handleVault(request, env, url);
       } catch (error) {
         return json({ error: error instanceof Error ? error.message : 'error' }, 500);
       }
