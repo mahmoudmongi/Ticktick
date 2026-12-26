@@ -10,6 +10,8 @@
     "command": "npm run build"
   },
   "compatibility_date": "2026-12-25",
+  // Dashboard variables set by hand must survive the next deploy from CI.
+  "keep_vars": true,
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",

@@ -267,3 +267,16 @@ scripts/gen-icons.mjs     توليد أيقونات PNG بدون مكتبات خ
 - يمكنك تصدير نسخة JSON من الإعدادات ← «البيانات»، أو حذف كل شيء.
 
 > ملاحظة: المشروع يحتاج **Node 22.19+** لأن `wrangler@4` بيطلبها، و`vite@7` بيطلب `^20.19 || >=22.12`.
+
+## متغيرات الـWorker والنشر
+
+- أي متغير تضيفه من لوحة Cloudflare (Variables) بيتشال مع أول نشر من GitHub Actions،
+  إلا لو `keep_vars` مفعّل — وهو مفعّل الآن في `wrangler.jsonc`.
+- الطريقة الدائمة: ضيف `GOOGLE_CLIENT_ID` في **GitHub → Settings → Secrets and variables → Actions**،
+  والـworkflow بيحوّله لسر على الـWorker بعد كل نشر (`wrangler secret put`).
+- للتحقق من الإعداد الحالي: `curl https://<app>/api/config` — بيرجّع `googleClientId` و`siteVerification`.
+
+## استعادة التطبيق على جهاز متعطل
+
+- `/?reset=1` بيحط نسخة من البيانات المحفوظة في `maham-rescue-<time>` ويفتح التطبيق نضيف.
+- `/?reset=all` نفس الحاجة + يمسح كاش الـservice worker (لجهاز واقف على نسخة قديمة).
