@@ -47,6 +47,8 @@ export interface Task extends Syncable {
   reminders?: number[];
   /** links and attachments */
   links?: TaskLink[];
+  /** discussion thread on the task */
+  comments?: TaskComment[];
   /** optional start of a multi-day task (dateKey) */
   start?: string | null;
   /** planned length in minutes, used by the calendar */
@@ -149,6 +151,31 @@ export interface SavedFilter extends Syncable {
   createdAt: number;
 }
 
+export interface NoteFolder extends Syncable {
+  id: string;
+  name: string;
+  color: string;
+  createdAt: number;
+}
+
+export interface Note extends Syncable {
+  id: string;
+  title: string;
+  /** markdown-ish body */
+  body: string;
+  folderId: string;
+  tags: string[];
+  color: string;
+  pinned: boolean;
+  createdAt: number;
+}
+
+export interface TaskComment {
+  id: string;
+  body: string;
+  createdAt: number;
+}
+
 export interface Countdown extends Syncable {
   id: string;
   title: string;
@@ -174,7 +201,8 @@ export type SmartId =
   | 'habits'
   | 'stats'
   | 'timeline'
-  | 'countdown';
+  | 'countdown'
+  | 'notes';
 
 export type View =
   | { type: 'smart'; id: SmartId }
@@ -193,6 +221,8 @@ export interface Snapshot {
   sessions: FocusSession[];
   filters?: SavedFilter[];
   countdowns?: Countdown[];
+  notes?: Note[];
+  noteFolders?: NoteFolder[];
 }
 
 export interface Toast {

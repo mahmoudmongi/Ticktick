@@ -19,6 +19,7 @@ import { HabitsView } from './components/HabitsView';
 import { StatsView } from './components/StatsView';
 import { TimelineView } from './components/TimelineView';
 import { CountdownView } from './components/CountdownView';
+import { NotesView } from './components/NotesView';
 import { QuickAdd } from './components/QuickAdd';
 import { TaskEditor } from './components/TaskEditor';
 import { SearchPalette } from './components/SearchPalette';
@@ -78,7 +79,7 @@ export default function App() {
     const taskParam = params.get('task');
     if (taskParam) selectTask(taskParam);
     const v = params.get('view');
-    const smart = ['inbox', 'today', 'next7', 'all', 'completed', 'trash', 'calendar', 'board', 'matrix', 'focus', 'habits', 'timeline', 'stats', 'countdown'];
+    const smart = ['inbox', 'today', 'next7', 'all', 'completed', 'trash', 'calendar', 'board', 'matrix', 'focus', 'habits', 'timeline', 'stats', 'countdown', 'notes'];
     if (v && smart.includes(v)) setView({ type: 'smart', id: v as never });
     if (v === 'project' && params.get('project')) setView({ type: 'project', id: params.get('project')! });
     if (v === 'tag' && params.get('tag')) setView({ type: 'tag', id: params.get('tag')! });
@@ -244,6 +245,8 @@ export default function App() {
         return { title: t('statsTitle'), sub: t('statsSub') };
       case 'countdown':
         return { title: t('cdTitle'), sub: t('cdSub') };
+      case 'notes':
+        return { title: t('notesTitle'), sub: t('notesSub') };
       default:
         return { title: t('brand') };
     }
@@ -254,7 +257,7 @@ export default function App() {
     view.type === 'tag' ||
     view.type === 'filter' ||
     (view.type === 'smart' && ['inbox', 'today', 'next7', 'all', 'completed', 'trash'].includes(view.id));
-  const showQuickAdd = view.type !== 'smart' || !['calendar', 'board', 'matrix', 'focus', 'habits', 'stats', 'timeline', 'countdown', 'trash', 'completed'].includes(view.id);
+  const showQuickAdd = view.type !== 'smart' || !['calendar', 'board', 'matrix', 'focus', 'habits', 'stats', 'timeline', 'countdown', 'notes', 'trash', 'completed'].includes(view.id);
 
   return (
     <div className={cn('app', selectedId && 'has-detail', navOpen && 'nav-open')}>
@@ -288,6 +291,7 @@ export default function App() {
           {view.type === 'smart' && view.id === 'stats' && <StatsView />}
           {view.type === 'smart' && view.id === 'timeline' && <TimelineView />}
           {view.type === 'smart' && view.id === 'countdown' && <CountdownView />}
+          {view.type === 'smart' && view.id === 'notes' && <NotesView />}
           {isList && <TaskListView view={view} query="" />}
         </main>
         {showQuickAdd && <QuickAdd />}

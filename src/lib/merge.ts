@@ -1,4 +1,4 @@
-import type { Countdown, FocusSession, Habit, Project, SavedFilter, Snapshot, Task } from '../types';
+import type { Countdown, FocusSession, Habit, Note, NoteFolder, Project, SavedFilter, Snapshot, Task } from '../types';
 
 const newer = <T extends { id: string; updatedAt: number }>(local: T[], remote: T[]): T[] => {
   const map = new Map<string, T>();
@@ -12,10 +12,17 @@ const newer = <T extends { id: string; updatedAt: number }>(local: T[], remote: 
 
 /** Union of both sides; the record with the newest updatedAt wins per id. */
 export const mergeSnapshot = (
-  local: Pick<Snapshot, 'tasks' | 'projects' | 'habits' | 'sessions'> & { filters?: SavedFilter[]; countdowns?: Countdown[] },
+  local: Pick<Snapshot, 'tasks' | 'projects' | 'habits' | 'sessions'> & {
+    filters?: SavedFilter[];
+    countdowns?: Countdown[];
+    notes?: Note[];
+    noteFolders?: NoteFolder[];
+  },
   remote: Partial<Pick<Snapshot, 'tasks' | 'projects' | 'habits' | 'sessions'>> & {
     filters?: SavedFilter[];
     countdowns?: Countdown[];
+    notes?: Note[];
+    noteFolders?: NoteFolder[];
   },
 ): {
   tasks: Task[];
@@ -24,6 +31,8 @@ export const mergeSnapshot = (
   sessions: FocusSession[];
   filters: SavedFilter[];
   countdowns: Countdown[];
+  notes: Note[];
+  noteFolders: NoteFolder[];
 } => {
   const sessions = new Map<string, FocusSession>();
   for (const s of [...(local.sessions ?? []), ...(remote.sessions ?? [])]) sessions.set(s.id, s);
@@ -34,6 +43,8 @@ export const mergeSnapshot = (
     sessions: [...sessions.values()].sort((a, b) => a.start - b.start).slice(-2000),
     filters: newer(local.filters ?? [], remote.filters ?? []),
     countdowns: newer(local.countdowns ?? [], remote.countdowns ?? []),
+    notes: newer(local.notes ?? [], remote.notes ?? []),
+    noteFolders: newer(local.noteFolders ?? [], remote.noteFolders ?? []),
   };
 };
 

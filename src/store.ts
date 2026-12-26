@@ -1,7 +1,9 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type {
-  Countdown, FocusSession, Habit, Project, SavedFilter, Settings, Snapshot, Task, TaskTemplate, Toast, View } from './types';
+  Countdown,
+  Note,
+  NoteFolder, FocusSession, Habit, Project, SavedFilter, Settings, Snapshot, Task, TaskTemplate, Toast, View } from './types';
 import { addDays, todayKey } from './lib/date';
 import { tr, type Key } from './i18n';
 import { mergeSnapshot } from './lib/merge';
@@ -148,6 +150,8 @@ interface State {
   sessions: FocusSession[];
   filters: SavedFilter[];
   countdowns: Countdown[];
+  notes: Note[];
+  noteFolders: NoteFolder[];
   templates: TaskTemplate[];
   settings: Settings;
   view: View;
@@ -187,6 +191,14 @@ interface State {
   addCountdown: (input: Omit<Countdown, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'>) => string;
   updateCountdown: (id: string, patch: Partial<Countdown>) => void;
   deleteCountdown: (id: string) => void;
+  addNote: (input: Partial<Note> & { title: string }) => string;
+  updateNote: (id: string, patch: Partial<Note>) => void;
+  deleteNote: (id: string) => void;
+  addNoteFolder: (name: string, color: string) => string;
+  updateNoteFolder: (id: string, patch: Partial<NoteFolder>) => void;
+  deleteNoteFolder: (id: string) => void;
+  addComment: (taskId: string, body: string) => void;
+  deleteComment: (taskId: string, commentId: string) => void;
 
   addTemplate: (input: Omit<TaskTemplate, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'>) => string;
   deleteTemplate: (id: string) => void;
@@ -229,6 +241,64 @@ const seedCountdowns = (t: string): Countdown[] => {
   ];
 };
 
+const NOTE_FOLDER = 'nf_general';
+
+const seedNoteFolders: NoteFolder[] = [
+  { id: NOTE_FOLDER, name: 'عام', color: '#64748B', createdAt: 0, updatedAt: 0, deletedAt: null },
+  { id: 'nf_work', name: 'العمل', color: '#2D50E6', createdAt: 0, updatedAt: 0, deletedAt: null },
+  { id: 'nf_ideas', name: 'أفكار', color: '#8E4EC6', createdAt: 0, updatedAt: 0, deletedAt: null },
+];
+
+const seedNotes = (): Note[] => {
+  const ts = Date.now();
+  const mk = (id: string, title: string, body: string, folderId: string, color: string, pinned = false): Note => ({
+    id, title, body, folderId, tags: [], color, pinned, createdAt: ts, updatedAt: ts, deletedAt: null,
+  });
+  return [
+    mk(
+      'note_welcome',
+      'إزاي تستخدم الملاحظات',
+      `# أهلاً بيك في الملاحظات
+
+الملاحظات هنا مكتوبة بماركداون بسيط:
+
+- **عريض**: نص بين نجمتين
+- *مايل*: نص بين نجمة واحدة
+- عنوان: سطر يبدأ بـ #
+- قائمة مهام: شرطة وبعدها مربع فاضي
+- لينك زي [ده](https://example.com)
+
+> اقتباس بيتكتب بعلامة أكبر من.
+
+جرب تعدّل الملاحظة دي، واضغط **معاينة** تشوف الشكل النهائي.`,
+      NOTE_FOLDER,
+      '#2D50E6',
+      true,
+    ),
+    mk(
+      'note_meeting',
+      'ملاحظات اجتماع الأسبوع',
+      `## قرارات
+- [x] نأجل إطلاق النسخة للشهر الجاي
+- [ ] نراجع أرقام الربع قبل الجمعة
+- [ ] نجهز نسخة عرض للعميل
+
+**المسؤول:** فريق المنتج`,
+      'nf_work',
+      '#12A594',
+    ),
+    mk(
+      'note_ideas',
+      'أفكار تطوير التطبيق',
+      `- ودجت على الشاشة الرئيسية
+- مشاركة القوائم مع الفريق
+- تصدير PDF للتقرير الشهري`,
+      'nf_ideas',
+      '#8E4EC6',
+    ),
+  ];
+};
+
 const initial = () => ({
   tasks: seedTasks(),
   projects: seedProjects,
@@ -236,6 +306,8 @@ const initial = () => ({
   sessions: [] as FocusSession[],
   filters: [] as SavedFilter[],
   countdowns: seedCountdowns(todayKey()),
+  notes: seedNotes(),
+  noteFolders: seedNoteFolders,
   templates: [] as TaskTemplate[],
   settings: defaultSettings,
   view: { type: 'smart', id: 'today' } as View,
@@ -524,6 +596,86 @@ export const useStore = create<State>()(
         }));
       },
 
+      addNote: (input) => {
+        const ts = now();
+        const id = uid();
+        set((s) => ({
+          notes: [
+            {
+              id,
+              title: input.title.trim(),
+              body: input.body ?? '',
+              folderId: input.folderId ?? s.noteFolders[0]?.id ?? NOTE_FOLDER,
+              tags: input.tags ?? [],
+              color: input.color ?? '#2D50E6',
+              pinned: input.pinned ?? false,
+              createdAt: ts,
+              updatedAt: ts,
+              deletedAt: null,
+            },
+            ...s.notes,
+          ],
+        }));
+        return id;
+      },
+
+      updateNote: (id, patch) =>
+        set((s) => ({ notes: s.notes.map((n) => (n.id === id ? { ...n, ...patch, updatedAt: now() } : n)) })),
+
+      deleteNote: (id) => {
+        const ts = now();
+        set((s) => ({ notes: s.notes.map((n) => (n.id === id ? { ...n, deletedAt: ts, updatedAt: ts } : n)) }));
+      },
+
+      addNoteFolder: (name, color) => {
+        const ts = now();
+        const id = uid();
+        set((s) => ({ noteFolders: [...s.noteFolders, { id, name, color, createdAt: ts, updatedAt: ts, deletedAt: null }] }));
+        return id;
+      },
+
+      updateNoteFolder: (id, patch) =>
+        set((s) => ({
+          noteFolders: s.noteFolders.map((f) => (f.id === id ? { ...f, ...patch, updatedAt: now() } : f)),
+        })),
+
+      deleteNoteFolder: (id) => {
+        const ts = now();
+        set((s) => ({
+          noteFolders: s.noteFolders.map((f) => (f.id === id ? { ...f, deletedAt: ts, updatedAt: ts } : f)),
+          notes: s.notes.map((n) => (n.folderId === id ? { ...n, folderId: NOTE_FOLDER, updatedAt: ts } : n)),
+        }));
+      },
+
+      addComment: (taskId, body) => {
+        const text = body.trim();
+        if (!text) return;
+        set((s) => ({
+          tasks: s.tasks.map((task) =>
+            task.id === taskId
+              ? {
+                  ...task,
+                  comments: [...(task.comments ?? []), { id: uid(), body: text, createdAt: now() }],
+                  updatedAt: now(),
+                }
+              : task,
+          ),
+        }));
+      },
+
+      deleteComment: (taskId, commentId) =>
+        set((s) => ({
+          tasks: s.tasks.map((task) =>
+            task.id === taskId
+              ? {
+                  ...task,
+                  comments: (task.comments ?? []).filter((c) => c.id !== commentId),
+                  updatedAt: now(),
+                }
+              : task,
+          ),
+        })),
+
       addHabit: (name, color, icon, target, reminderTime = null, perDay = 1) => {
         const id = uid();
         set((s) => ({
@@ -621,6 +773,8 @@ export const useStore = create<State>()(
           sessions: s.sessions.slice(-2000),
           filters: s.filters,
           countdowns: s.countdowns,
+          notes: s.notes,
+          noteFolders: s.noteFolders,
           templates: s.templates,
         };
       },
@@ -633,6 +787,8 @@ export const useStore = create<State>()(
           sessions: [],
           filters: [],
           countdowns: [],
+          notes: [],
+          noteFolders: [],
           templates: [],
           view: { type: 'smart', id: 'inbox' },
           selectedTaskId: null,
@@ -649,6 +805,8 @@ export const useStore = create<State>()(
         sessions: s.sessions,
         filters: s.filters,
         countdowns: s.countdowns,
+        notes: s.notes,
+        noteFolders: s.noteFolders,
         templates: s.templates,
         settings: s.settings,
         view: s.view,

@@ -10,6 +10,7 @@ import {
   Layers,
   LayoutGrid,
   MoreHorizontal,
+  NotebookPen,
   Pencil,
   Plus,
   Repeat,
@@ -161,6 +162,9 @@ export const Sidebar = ({ open, onClose, onOpenSettings, onOpenSync }: Props) =>
         )}
         {navItem('habits', t('habits'), <Repeat size={17} />, undefined, isActive('smart', 'habits'), () =>
           go({ type: 'smart', id: 'habits' }),
+        )}
+        {navItem('notes', t('notesTitle'), <NotebookPen size={17} />, undefined, isActive('smart', 'notes'), () =>
+          go({ type: 'smart', id: 'notes' }),
         )}
         {navItem('countdown', t('cdTitle'), <CalendarClock size={17} />, undefined, isActive('smart', 'countdown'), () =>
           go({ type: 'smart', id: 'countdown' }),
