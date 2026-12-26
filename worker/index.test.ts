@@ -211,21 +211,34 @@ test('the public config endpoint exposes the deployment client or null', async (
   } as never;
 
   const empty = await worker.fetch(new Request('https://app.test/api/config'), bare);
-  assert.deepEqual(await empty.json(), { googleClientId: null });
+  assert.deepEqual(await empty.json(), { googleClientId: null, siteVerification: null });
 
   const set = await worker.fetch(new Request('https://app.test/api/config'), withId);
-  assert.deepEqual(await set.json(), { googleClientId: '123-abc.apps.googleusercontent.com' });
+  assert.deepEqual(await set.json(), { googleClientId: '123-abc.apps.googleusercontent.com', siteVerification: null });
 });
 
-test('google search console can verify ownership without a rebuild', async () => {
-  const env = { ASSETS: { fetch: () => new Response('<html><head></head><body>app</body></html>') } } as never;
+const assets = (body = '<html><head><title>My ToDo List</title></head><body>app</body></html>') =>
+  ({ ASSETS: { fetch: () => new Response(body) } }) as never;
+
+test('the configured verification file is served and any other google*.html is a 404', async () => {
+  const env = { ...(assets() as object), GOOGLE_SITE_VERIFICATION: 'google1a2b3c4d5e6f.html' } as never;
   const file = await worker.fetch(new Request('https://app.test/google1a2b3c4d5e6f.html'), env);
   assert.equal(await file.text(), 'google-site-verification: google1a2b3c4d5e6f.html');
 
-  const tagged = await worker.fetch(new Request('https://app.test/'), {
-    ASSETS: { fetch: () => new Response('<html><head><title>مهام</title></head><body>app</body></html>') },
-    GOOGLE_SITE_VERIFICATION: 'tok-"en"',
-  } as never);
-  const html = await tagged.text();
-  assert.match(html, /<meta name="google-site-verification" content="tok-en" \/><\/head>/);
+  const other = await worker.fetch(new Request('https://app.test/googleffffffffffffffff.html'), env);
+  assert.equal(other.status, 404);
+});
+
+test('a pasted meta tag is injected into the shell and reported by the config endpoint', async () => {
+  const env = {
+    ...(assets() as object),
+    GOOGLE_SITE_VERIFICATION: '<meta name="google-site-verification" content="tok-123" />',
+  } as never;
+  const html = await (await worker.fetch(new Request('https://app.test/'), env)).text();
+  assert.match(html, /<meta name="google-site-verification" content="tok-123" \/><\/head>/);
+
+  const config = (await (await worker.fetch(new Request('https://app.test/api/config'), env)).json()) as {
+    siteVerification: string | null;
+  };
+  assert.equal(config.siteVerification, 'tag');
 });

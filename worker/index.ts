@@ -293,6 +293,16 @@ const handleFeed = async (url: URL): Promise<Response> => {
   return json({ events: parseIcs(text) });
 };
 
+/** The variable may hold the meta tag, the bare token, or the google<token>.html file name. */
+const siteVerification = (env: Env): { mode: 'tag' | 'file' | null; token: string; file: string } => {
+  const raw = env.GOOGLE_SITE_VERIFICATION?.trim();
+  if (!raw) return { mode: null, token: '', file: '' };
+  const fromTag = raw.match(/content=["']?([^"'\s>]+)/i)?.[1];
+  const value = (fromTag ?? raw).replace(/["'<>]/g, '');
+  if (/\.html$/i.test(value)) return { mode: 'file', token: '', file: value.replace(/^.*\//, '') };
+  return { mode: 'tag', token: value, file: '' };
+};
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -302,9 +312,13 @@ export default {
     if (url.pathname === '/api/config') {
       // Public runtime config: lets the owner set the OAuth client in the dashboard
       // without rebuilding, and every visitor signs in with one tap.
-      return new Response(JSON.stringify({ googleClientId: env.GOOGLE_CLIENT_ID?.trim() || null }), {
-        headers: { ...JSON_HEADERS, 'cache-control': 'public, max-age=300' },
-      });
+      return new Response(
+        JSON.stringify({
+          googleClientId: env.GOOGLE_CLIENT_ID?.trim() || null,
+          siteVerification: siteVerification(env).mode,
+        }),
+        { headers: { ...JSON_HEADERS, 'cache-control': 'public, max-age=300' } },
+      );
     }
     if (url.pathname === '/api/ics') {
       try {
@@ -320,19 +334,24 @@ export default {
         return json({ error: error instanceof Error ? error.message : 'error' }, 500);
       }
     }
-    // Google Search Console's "HTML file" check: answering it directly means the owner
-    // never has to rebuild just to drop google<token>.html into the assets.
+    const verification = siteVerification(env);
+
+    // Search Console's "HTML file" check. Only the configured file answers, so a made-up
+    // name still 404s instead of pretending every google*.html exists.
     const googleFile = url.pathname.match(/^\/(google[0-9a-zA-Z_-]{6,})\.html$/);
     if (googleFile) {
-      return new Response(`google-site-verification: ${googleFile[1]}.html`, {
-        headers: { 'content-type': 'text/html; charset=utf-8' },
-      });
+      if (verification.file === `${googleFile[1]}.html`) {
+        return new Response(`google-site-verification: ${verification.file}`, {
+          headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' },
+        });
+      }
+      return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
     }
 
-    if (env.GOOGLE_SITE_VERIFICATION?.trim() && (url.pathname === '/' || url.pathname === '/index.html')) {
+    if (verification.token && (url.pathname === '/' || url.pathname === '/index.html')) {
       const asset = await env.ASSETS.fetch(request);
       const html = await asset.text();
-      const tag = `<meta name="google-site-verification" content="${env.GOOGLE_SITE_VERIFICATION.trim().replace(/"/g, '')}" />`;
+      const tag = `<meta name="google-site-verification" content="${verification.token}" />`;
       const headers = new Headers(asset.headers);
       headers.delete('content-length');
       headers.delete('etag');
