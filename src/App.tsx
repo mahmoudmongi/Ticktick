@@ -22,6 +22,7 @@ import { CountdownView } from './components/CountdownView';
 import { NotesView } from './components/NotesView';
 import { SharedView } from './components/SharedView';
 import { MiniView } from './components/MiniView';
+import { Rail } from './components/Rail';
 import { readShareToken } from './lib/share';
 import { QuickAdd } from './components/QuickAdd';
 import { TaskEditor } from './components/TaskEditor';
@@ -301,6 +302,18 @@ export default function App() {
 
   return (
     <div className={cn('app', selectedId && 'has-detail', navOpen && 'nav-open')}>
+      <Rail
+        onSearch={() => setSearchOpen(true)}
+        onOpenSettings={() => {
+          setSettingsFocus('notifications');
+          setSettingsOpen(true);
+        }}
+        onOpenSync={() => {
+          setSettingsFocus('sync');
+          setSettingsOpen(true);
+        }}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
+      />
       <Sidebar
         open={navOpen}
         onClose={() => setNavOpen(false)}

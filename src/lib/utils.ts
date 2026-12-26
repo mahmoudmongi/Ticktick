@@ -23,6 +23,15 @@ export const PROJECT_COLORS = [
   '#6B7280',
 ];
 
+const TAG_COLORS = ['#12A594', '#2D50E6', '#8E4EC6', '#E0529C', '#E9A23B', '#4C6EF5'];
+
+/** stable colour per tag so the same tag always reads the same everywhere */
+export const tagColor = (tag: string) => {
+  let hash = 0;
+  for (let i = 0; i < tag.length; i += 1) hash = (hash * 31 + tag.charCodeAt(i)) % 9973;
+  return TAG_COLORS[hash % TAG_COLORS.length];
+};
+
 export const HABIT_COLORS = ['#2D50E6', '#12A594', '#E9A23B', '#8E4EC6', '#E0529C', '#E5484D'];
 
 export const PROJECT_ICONS = ['list', 'briefcase', 'home', 'book', 'cart', 'heart', 'star', 'code'];

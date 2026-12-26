@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDownUp, CheckSquare, FilePlus2, Layers, Sparkles, Trash2, X } from 'lucide-react';
+import { ArrowDownUp, Columns3, CheckSquare, FilePlus2, Layers, Rows3, Sparkles, Trash2, X } from 'lucide-react';
 import { useStore, useT } from '../store';
 import type { Priority, Settings, View } from '../types';
 import { groupTasks, live, selectViewTasks } from '../lib/select';
@@ -8,6 +8,7 @@ import { TemplateDialog } from './TemplateDialog';
 import { isTyping } from '../lib/utils';
 import { cn, PRIORITY_META } from '../lib/utils';
 import { TaskRow } from './TaskRow';
+import { ColumnBoard } from './ColumnBoard';
 import { addDays, todayKey } from '../lib/date';
 
 const SORT_LABELS = {
@@ -32,6 +33,7 @@ export const TaskListView = ({ view, query }: { view: View; query: string }) => 
   const projects = useStore((s) => s.projects);
   const sort = useStore((s) => s.settings.sort);
   const group = useStore((s) => s.settings.group ?? 'none');
+  const layout = useStore((s) => s.settings.layout ?? 'columns');
   const updateSettings = useStore((s) => s.updateSettings);
   const selectTask = useStore((s) => s.selectTask);
   const reorderTasks = useStore((s) => s.reorderTasks);
@@ -143,6 +145,8 @@ export const TaskListView = ({ view, query }: { view: View; query: string }) => 
     view.type === 'filter' ||
     (view.type === 'smart' && (view.id === 'all' || view.id === 'today' || view.id === 'next7'));
 
+  const canColumns = view.type === 'smart' && ['inbox', 'today', 'next7', 'all'].includes(view.id);
+  const columnMode = canColumns && layout === 'columns';
   const isCompleted = view.type === 'smart' && view.id === 'completed';
   const isTrash = view.type === 'smart' && view.id === 'trash';
 
@@ -229,18 +233,33 @@ export const TaskListView = ({ view, query }: { view: View; query: string }) => 
               </option>
             ))}
           </select>
-          <Layers size={13} />
-          <select
-            value={group}
-            onChange={(e) => updateSettings({ group: e.target.value as Settings['group'] })}
-            aria-label={t('groupBy')}
-          >
-            {(Object.keys(GROUP_LABELS) as Settings['group'][]).map((g) => (
-              <option key={g} value={g}>
-                {t(GROUP_LABELS[g])}
-              </option>
-            ))}
-          </select>
+          {!columnMode && (
+            <>
+              <Layers size={13} />
+              <select
+                value={group}
+                onChange={(e) => updateSettings({ group: e.target.value as Settings['group'] })}
+                aria-label={t('groupBy')}
+              >
+                {(Object.keys(GROUP_LABELS) as Settings['group'][]).map((g) => (
+                  <option key={g} value={g}>
+                    {t(GROUP_LABELS[g])}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
+          {canColumns && (
+            <button
+              className={cn('icon-btn', columnMode && 'is-active')}
+              onClick={() => updateSettings({ layout: columnMode ? 'rows' : 'columns' })}
+              title={t(columnMode ? 'layoutRows' : 'layoutColumns')}
+              aria-label={t(columnMode ? 'layoutRows' : 'layoutColumns')}
+              type="button"
+            >
+              {columnMode ? <Rows3 size={15} /> : <Columns3 size={15} />}
+            </button>
+          )}
           <button
             className="icon-btn"
             onClick={() => setTplOpen(true)}
@@ -262,7 +281,7 @@ export const TaskListView = ({ view, query }: { view: View; query: string }) => 
         </div>
       )}
 
-      {filtered.length === 0 && (
+      {filtered.length === 0 && !columnMode && (
         <div className="empty">
           <div className="empty-art" aria-hidden>
             <Sparkles size={26} />
@@ -272,7 +291,9 @@ export const TaskListView = ({ view, query }: { view: View; query: string }) => 
         </div>
       )}
 
-      {groups.map((grp) => (
+      {columnMode && <ColumnBoard view={view} tasks={filtered} />}
+
+      {!columnMode && groups.map((grp) => (
         <section key={grp.id} className="group">
           {grp.label && (
             <header className="group-head">

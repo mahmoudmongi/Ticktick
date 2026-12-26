@@ -49,6 +49,8 @@ export interface Task extends Syncable {
   links?: TaskLink[];
   /** discussion thread on the task */
   comments?: TaskComment[];
+  /** pinned tasks float to the top of their column */
+  pinned?: boolean;
   /** optional start of a multi-day task (dateKey) */
   start?: string | null;
   /** planned length in minutes, used by the calendar */
@@ -123,6 +125,8 @@ export interface Settings {
   sound: boolean;
   sort: 'manual' | 'due' | 'priority' | 'created' | 'title';
   group: 'none' | 'priority' | 'project' | 'due' | 'tag';
+  /** list page shape: stacked rows or three due-date columns */
+  layout: 'rows' | 'columns';
   accent: 'indigo' | 'blue' | 'teal' | 'rose' | 'amber';
   boardGroup: 'priority' | 'project';
   pushEnabled?: boolean;

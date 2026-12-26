@@ -27,6 +27,7 @@ const defaultSettings: Settings = {
   sound: true,
   sort: 'manual',
   group: 'none',
+  layout: 'columns',
   accent: 'indigo',
   boardGroup: 'priority',
 };
@@ -168,6 +169,7 @@ interface State {
   addTask: (input: Partial<Task> & { title: string }) => string;
   updateTask: (id: string, patch: Partial<Task>) => void;
   toggleTask: (id: string) => void;
+  togglePin: (id: string) => void;
   toggleSubtask: (taskId: string, subtaskId: string) => void;
   deleteTask: (id: string) => void;
   restoreTask: (id: string) => void;
@@ -362,6 +364,11 @@ export const useStore = create<State>()(
         set((s) => ({
           tasks: s.tasks.map((t) => (t.id === id ? { ...t, ...patch, updatedAt: now() } : t)),
         })),
+
+      togglePin: (id) => {
+        const task = get().tasks.find((x) => x.id === id);
+        if (task) get().updateTask(id, { pinned: !task.pinned });
+      },
 
       toggleSubtask: (taskId, subtaskId) => {
         const task = get().tasks.find((x) => x.id === taskId);

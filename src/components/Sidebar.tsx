@@ -71,6 +71,7 @@ export const Sidebar = ({ open, onClose, onOpenSettings, onOpenSync }: Props) =>
       next7: alive.filter((x) => !!x.due && x.due >= t0 && x.due <= addDays(t0, 6)).length,
       all: alive.length,
       byProject: (id: string) => alive.filter((x) => x.projectId === id).length,
+      notes: live(useStore.getState().notes).length,
       completed: live(tasks).filter((x) => x.completed).length,
       trash: tasks.filter((x) => x.deletedAt).length,
     };
@@ -133,14 +134,14 @@ export const Sidebar = ({ open, onClose, onOpenSettings, onOpenSync }: Props) =>
       </div>
 
       <nav className="nav-block">
-        {navItem('inbox', t('inbox'), <Inbox size={17} />, counts.inbox, isActive('smart', 'inbox'), () =>
-          go({ type: 'smart', id: 'inbox' }),
-        )}
         {navItem('today', t('today'), <Sun size={17} />, counts.today, isActive('smart', 'today'), () =>
           go({ type: 'smart', id: 'today' }),
         )}
         {navItem('next7', t('next7'), <CalendarDays size={17} />, counts.next7, isActive('smart', 'next7'), () =>
           go({ type: 'smart', id: 'next7' }),
+        )}
+        {navItem('inbox', t('inbox'), <Inbox size={17} />, counts.inbox, isActive('smart', 'inbox'), () =>
+          go({ type: 'smart', id: 'inbox' }),
         )}
         {navItem('all', t('all'), <Layers size={17} />, counts.all, isActive('smart', 'all'), () =>
           go({ type: 'smart', id: 'all' }),
@@ -163,7 +164,7 @@ export const Sidebar = ({ open, onClose, onOpenSettings, onOpenSync }: Props) =>
         {navItem('habits', t('habits'), <Repeat size={17} />, undefined, isActive('smart', 'habits'), () =>
           go({ type: 'smart', id: 'habits' }),
         )}
-        {navItem('notes', t('notesTitle'), <NotebookPen size={17} />, undefined, isActive('smart', 'notes'), () =>
+        {navItem('notes', t('notesTitle'), <NotebookPen size={17} />, counts.notes, isActive('smart', 'notes'), () =>
           go({ type: 'smart', id: 'notes' }),
         )}
         {navItem('countdown', t('cdTitle'), <CalendarClock size={17} />, undefined, isActive('smart', 'countdown'), () =>
@@ -309,7 +310,18 @@ export const Sidebar = ({ open, onClose, onOpenSettings, onOpenSync }: Props) =>
               </button>
             </div>
           ))}
-          {activeFilters.length === 0 && <p className="side-empty">{t('noFilters')}</p>}
+          {activeFilters.length === 0 && (
+            <button
+              className="side-hint"
+              onClick={() => {
+                setEditingFilter(null);
+                setFilterOpen(true);
+              }}
+              type="button"
+            >
+              {t('filtersHint')}
+            </button>
+          )}
         </div>
       </div>
 
