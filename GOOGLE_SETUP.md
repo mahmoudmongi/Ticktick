@@ -43,7 +43,7 @@ openid
 2. **APIs & Services → Library** ← ابحث **Google Drive API** ← **Enable**.
    (بدون هذه الخطوة يظهر `403 accessNotConfigured`.)
 3. افتح **Google Auth Platform** (من البحث العلوي أو APIs & Services):
-   - **Branding**: اسم التطبيق `Maham`، بريد الدعم، بريد المطوّر.
+   - **Branding**: اسم التطبيق `My ToDo List` (نفس الاسم الظاهر على الموقع)، بريد الدعم، بريد المطوّر.
    - **Audience**: `External`. وفي وضع **Testing** أضف بريدك في **Test users** —
      بدون ذلك يظهر `Access blocked` / `403 access_denied`.
    - **Data access → Add or remove scopes**: أضف النطاقات الثلاثة أعلاه
@@ -81,8 +81,9 @@ https://ticktick.<اسم-حسابك>.workers.dev
 ## النشر للعام: Publishing status → In production
 
 1. **طابق الاسم أولًا.** اكتب في **Branding → App name** نفس الاسم الظاهر على الموقع
-   (`مهام` أو `مهام — Maham`). أي اسم مختلف (مثل `My ToDo List`) يرفضه Google برسالة
-   «app name does not match the app name on your home page».
+   (`My ToDo List`). أي اسم مختلف يرفضه Google برسالة
+   «app name does not match the app name on your home page»؛ والموقع الآن يعرض `My ToDo List`
+   في العنوان والشريط الجانبي وشاشة الترحيب والنص الثابت بدون JS.
 2. **وثّق ملكية الدومين** في Google Search Console:
    - <https://search.google.com/search-console> ← **Add property** ← **URL prefix** ←
      `https://ticktick.mahmoud-mongihr.workers.dev/`

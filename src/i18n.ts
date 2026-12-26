@@ -1,7 +1,7 @@
 export type Lang = 'ar' | 'en';
 
 const ar = {
-  brand: 'مهام',
+  brand: 'My ToDo List',
   brandSub: 'نظّم يومك، بهدوء',
   inbox: 'الوارد',
   today: 'اليوم',
@@ -98,7 +98,7 @@ const ar = {
   enableNotifications: 'تمكين الإشعارات',
   appTitle: 'التطبيق',
   installApp: 'ثبّت التطبيق',
-  installHint: 'ثبّت «مهام» كتطبيق على جهازك أو الشاشة الرئيسية ليعمل في نافذته الخاصة وبلا إنترنت.',
+  installHint: 'ثبّت «My ToDo List» كتطبيق على جهازك أو الشاشة الرئيسية ليعمل في نافذته الخاصة وبلا إنترنت.',
   installManual: 'للتثبيت: في Chrome/Edge اضغط أيقونة التثبيت في شريط العنوان. على آيفون: مشاركة ← إضافة إلى الشاشة الرئيسية.',
   installedNote: 'التطبيق مثبّت — أنت تستخدم نسخة التطبيق الآن.',
   trash: 'المهملات',
@@ -119,7 +119,7 @@ const ar = {
   googleOwnerHint: 'صاحب التطبيق: حطّ GOOGLE_CLIENT_ID في متغيرات الـWorker (أو GitHub Secret بنفس الاسم)، وبعدها كل الزوار يربطوا بضغطة واحدة.',
   advancedSetup: 'إعداد متقدم (لمن يستضيف نسخته بنفسه)',
   privacyNote: 'بياناتك تفضل على جهازك، والنسخة السحابية في مجلد التطبيق الخاص بحسابك على Drive — مش بنشوفها ولا بنخزنها عندنا.',
-  welcomeTitle: 'أهلًا بك في مهام',
+  welcomeTitle: 'أهلًا بك في My ToDo List',
   welcomeBody: 'منظّم مهام كامل: قوائم، تقويم، لوحة، عادات، وتذكيرات — يشتغل بدون إنترنت، وبيزامن نفسه على Drive.',
   welcomeFeatureTasks: 'مهام وقوائم ومشاريع بفرعية وتكرار وتذكيرات',
   welcomeFeatureViews: 'تقويم ولوحة ومصفوفة أولويات وعادات وإحصاءات',
@@ -527,7 +527,7 @@ const ar = {
 export type Key = keyof typeof ar;
 
 const en: Record<Key, string> = {
-  brand: 'Maham',
+  brand: 'My ToDo List',
   brandSub: 'Plan your day, calmly',
   inbox: 'Inbox',
   today: 'Today',
@@ -623,7 +623,7 @@ const en: Record<Key, string> = {
   enableNotifications: 'Enable notifications',
   appTitle: 'App',
   installApp: 'Install app',
-  installHint: 'Install Maham as a desktop or home-screen app for offline use in its own window.',
+  installHint: 'Install My ToDo List as a desktop or home-screen app for offline use in its own window.',
   installManual: 'To install: Chrome/Edge → install icon in the address bar. iPhone → Share → Add to Home Screen.',
   installedNote: 'Installed — you are running the app version.',
   trash: 'Trash',
@@ -644,7 +644,7 @@ const en: Record<Key, string> = {
   googleOwnerHint: 'Owner: set GOOGLE_CLIENT_ID as a Worker variable (or GitHub secret of the same name) to let every visitor connect with one tap.',
   advancedSetup: 'Advanced setup (self-hosters)',
   privacyNote: 'Your data stays on your device; the cloud copy lives in your own Drive app folder — we never see or store it.',
-  welcomeTitle: 'Welcome to Maham',
+  welcomeTitle: 'Welcome to My ToDo List',
   welcomeBody: 'A complete task manager — lists, calendar, board, habits and reminders — offline first, synced to your Drive.',
   welcomeFeatureTasks: 'Tasks, lists and projects with subtasks, repeats and reminders',
   welcomeFeatureViews: 'Calendar, board, priority matrix, habits and stats',

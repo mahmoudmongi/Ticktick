@@ -67,7 +67,7 @@ self.addEventListener('push', (event) => {
   } catch {
     payload = { body: event.data?.text() ?? '' };
   }
-  const title = payload.title?.trim() || 'مهام';
+  const title = payload.title?.trim() || 'My ToDo List';
   const actions: { action: string; title: string }[] = [];
   if (payload.kind === 'task') actions.push({ action: 'complete', title: 'تم' });
   actions.push({ action: 'snooze', title: `بعد ${SNOOZE_MINUTES} د` });

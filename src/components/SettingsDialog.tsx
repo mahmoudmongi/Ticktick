@@ -701,7 +701,7 @@ export const SettingsDialog = ({
                   const state = useStore.getState();
                   downloadFile(
                     `maham-calendar-${todayKey()}.ics`,
-                    buildIcs(state.tasks, state.projects, { calendarName: state.settings.lang === 'ar' ? 'مهام' : 'Maham' }),
+                    buildIcs(state.tasks, state.projects, { calendarName: t('brand') }),
                     'text/calendar;charset=utf-8',
                   );
                   state.toast(t('exportedIcsToast'), { tone: 'success' });

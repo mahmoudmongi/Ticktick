@@ -258,7 +258,7 @@ const handleApi = async (request: Request, env: Env, url: URL) => {
     const record = await readRecord(env, deviceId);
     if (!record) return json({ error: 'unknown-device' }, 404);
     const response = await sendPush(env, record.subscription, {
-      title: String(body.title ?? 'مهام'),
+      title: String(body.title ?? 'My ToDo List'),
       body: String(body.body ?? ''),
       url: String(body.url ?? '/'),
       tag: 'maham-test',

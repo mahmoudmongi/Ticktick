@@ -15,8 +15,8 @@ export default defineConfig({
       },
       includeAssets: ['icons/apple-touch-icon.png'],
       manifest: {
-        name: 'مهام — منظّم المهام',
-        short_name: 'مهام',
+        name: 'My ToDo List — منظّم المهام',
+        short_name: 'My ToDo',
         description: 'قوائم مهام، تقويم، لوحة، تركيز، وعادات — مع مزامنة ونسخ احتياطي على Google Drive.',
         lang: 'ar',
         dir: 'rtl',

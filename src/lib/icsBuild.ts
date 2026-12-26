@@ -80,7 +80,7 @@ export const buildIcs = (tasks: Task[], projects: Project[] = [], options: IcsEx
     'VERSION:2.0',
     'PRODID:-//maham//calendar export//AR',
     'CALSCALE:GREGORIAN',
-    `X-WR-CALNAME:${escapeText(options.calendarName ?? 'مهام')}`,
+    `X-WR-CALNAME:${escapeText(options.calendarName ?? 'My ToDo List')}`,
   ];
 
   for (const task of tasks) {
