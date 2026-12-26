@@ -127,6 +127,8 @@ export interface Settings {
   group: 'none' | 'priority' | 'project' | 'due' | 'tag';
   /** list page shape: stacked rows or three due-date columns */
   layout: 'rows' | 'columns';
+  /** keep finished tasks visible inside their list */
+  showCompleted?: boolean;
   accent: 'indigo' | 'blue' | 'teal' | 'rose' | 'amber';
   boardGroup: 'priority' | 'project';
   pushEnabled?: boolean;

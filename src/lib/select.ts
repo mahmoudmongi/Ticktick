@@ -44,6 +44,26 @@ export const selectViewTasks = (tasks: Task[], view: View): Task[] => {
   }
 };
 
+/** completed tasks that belong to the same list scope, for the "show completed" toggle */
+export const selectViewCompleted = (tasks: Task[], view: View): Task[] => {
+  const t = todayKey();
+  const done = live(tasks).filter((x) => x.completed);
+  if (view.type === 'project') return done.filter((x) => x.projectId === view.id);
+  if (view.type === 'tag') return done.filter((x) => x.tags.includes(view.id));
+  switch (view.id) {
+    case 'inbox':
+      return done.filter((x) => x.projectId === INBOX);
+    case 'today':
+      return done.filter((x) => !!x.due && x.due <= t);
+    case 'next7':
+      return done.filter((x) => !!x.due && x.due >= t && x.due <= addDays(t, 6));
+    case 'all':
+      return done;
+    default:
+      return [];
+  }
+};
+
 export const groupTasks = (
   tasks: Task[],
   view: View,

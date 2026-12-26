@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDownUp, Columns3, CheckSquare, FilePlus2, Layers, Rows3, Sparkles, Trash2, X } from 'lucide-react';
+import { ArrowDownUp, CheckCircle2, Columns3, CheckSquare, FilePlus2, Layers, Rows3, Sparkles, Trash2, X } from 'lucide-react';
 import { useStore, useT } from '../store';
 import type { Priority, Settings, View } from '../types';
-import { groupTasks, live, selectViewTasks } from '../lib/select';
+import { groupTasks, live, selectViewCompleted, selectViewTasks } from '../lib/select';
 import { applyFilter } from '../lib/filters';
 import { TemplateDialog } from './TemplateDialog';
 import { isTyping } from '../lib/utils';
@@ -34,6 +34,7 @@ export const TaskListView = ({ view, query }: { view: View; query: string }) => 
   const sort = useStore((s) => s.settings.sort);
   const group = useStore((s) => s.settings.group ?? 'none');
   const layout = useStore((s) => s.settings.layout ?? 'columns');
+  const showCompleted = !!useStore((s) => s.settings.showCompleted);
   const updateSettings = useStore((s) => s.updateSettings);
   const selectTask = useStore((s) => s.selectTask);
   const reorderTasks = useStore((s) => s.reorderTasks);
@@ -55,10 +56,11 @@ export const TaskListView = ({ view, query }: { view: View; query: string }) => 
 
   const filtered = useMemo(() => {
     const base = activeFilter ? applyFilter(tasks, activeFilter.cond) : selectViewTasks(tasks, view);
+    if (showCompleted && view.type !== 'filter') base.push(...selectViewCompleted(tasks, view));
     if (!query.trim()) return base;
     const q = query.trim().toLowerCase();
     return base.filter((task) => task.title.toLowerCase().includes(q) || task.notes.toLowerCase().includes(q));
-  }, [tasks, view, query, activeFilter]);
+  }, [tasks, view, query, activeFilter, showCompleted]);
 
   const groups = useMemo(
     () => groupTasks(filtered, view, useStore.getState().settings.lang, sort, group, projects),
@@ -249,6 +251,15 @@ export const TaskListView = ({ view, query }: { view: View; query: string }) => 
               </select>
             </>
           )}
+          <button
+            className={cn('icon-btn', showCompleted && 'is-active')}
+            onClick={() => updateSettings({ showCompleted: !showCompleted })}
+            title={t(showCompleted ? 'hideCompleted' : 'showCompleted')}
+            aria-label={t(showCompleted ? 'hideCompleted' : 'showCompleted')}
+            type="button"
+          >
+            <CheckCircle2 size={15} />
+          </button>
           {canColumns && (
             <button
               className={cn('icon-btn', columnMode && 'is-active')}
