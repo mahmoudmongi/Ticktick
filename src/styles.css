@@ -1488,3 +1488,6 @@ input, select, textarea { font: inherit; color: inherit; }
 .karma-track { flex: 1; min-width: 120px; height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
 .karma-track span { display: block; height: 100%; background: var(--accent); border-radius: 999px; transition: width .4s ease; }
 .karma-next { font-size: 12px; color: var(--muted); }
+.cal-hour.is-pick { background: var(--accent-soft); }
+.cal-item.is-block { align-items: flex-start; }
+.cal-item.is-block em { opacity: 1; font-weight: 600; }

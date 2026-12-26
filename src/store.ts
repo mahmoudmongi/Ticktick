@@ -74,9 +74,10 @@ const seedTasks = (): Task[] => {
         { id: uid(), title: 'تجهيز نسخة PDF', done: false },
       ],
       estimate: 2,
+      duration: 90,
       reminder: 30,
     }),
-    mk({ title: 'مكالمة مع فريق التصميم', projectId: 'p_work', due: t, time: '11:30', priority: 2, tags: ['عمل'] }),
+    mk({ title: 'مكالمة مع فريق التصميم', projectId: 'p_work', due: t, time: '11:30', priority: 2, tags: ['عمل'], duration: 30 }),
     mk({ title: 'مراجعة تقرير المبيعات الشهري', projectId: 'p_work', due: addDays(t, 1), priority: 2, tags: ['تقارير'] }),
     mk({
       title: 'قراءة 20 صفحة',
@@ -261,6 +262,7 @@ export const useStore = create<State>()(
           repeatUnit: input.repeatUnit ?? 'day',
           reminder: input.reminder ?? null,
           estimate: input.estimate ?? 0,
+          duration: input.duration,
         };
         set((s) => ({ tasks: [task, ...s.tasks] }));
         return id;

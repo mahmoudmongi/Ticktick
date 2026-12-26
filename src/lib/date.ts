@@ -94,6 +94,18 @@ export const fmtTime = (time: string, lang: 'ar' | 'en') => {
   return `${hour12}:${pad2(m)} ${suffix}`;
 };
 
+/** Shifts an HH:MM time by minutes, wrapping around midnight. */
+export const addMinutes = (time: string, minutes: number) => {
+  const [h, m] = time.split(':').map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return time;
+  const total = ((h * 60 + m + minutes) % 1440 + 1440) % 1440;
+  return `${pad2(Math.floor(total / 60))}:${pad2(total % 60)}`;
+};
+
+/** End time of a task that starts at `time` and lasts `duration` minutes. */
+export const endTime = (time: string | null, duration: number | undefined) =>
+  time && duration ? addMinutes(time, duration) : null;
+
 export const fmtDuration = (mins: number, lang: 'ar' | 'en') => {
   if (mins < 60) return lang === 'ar' ? `${mins} د` : `${mins}m`;
   const h = Math.floor(mins / 60);
