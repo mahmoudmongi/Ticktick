@@ -9,6 +9,7 @@ import { tr, type Key } from './i18n';
 import { mergeSnapshot } from './lib/merge';
 import { eventsForPatch, pushEvents } from './lib/history';
 import { parseTickTickCsv } from './lib/importCsv';
+import type { ImportedNote } from './lib/importNotes';
 import { PROJECT_COLORS, uid } from './lib/utils';
 import { attachmentError, deleteAttachmentFile, saveAttachment, type AttachmentErrorKey } from './lib/attachments';
 import { forgetAttachment } from './lib/attachmentSync';
@@ -249,6 +250,8 @@ interface State {
   setBuiltinClientId: (id: string) => void;
   /** imports a TickTick CSV export; returns how many tasks landed */
   importTickTickCsv: (text: string) => number;
+  /** imports notes from any supported export; returns how many notes landed */
+  importNotes: (notes: ImportedNote[]) => number;
   applySnapshot: (snap: Snapshot) => void;
   snapshot: () => Snapshot;
   resetAll: () => void;
@@ -974,6 +977,36 @@ export const useStore = create<State>()(
           });
         }
         return rows.length;
+      },
+
+      importNotes: (incoming) => {
+        const kept = incoming.filter((note) => note.title.trim() || note.body.trim());
+        if (!kept.length) return 0;
+        const ts = now();
+        const folders = [...get().noteFolders];
+        const folderId = (name?: string) => {
+          const wanted = name?.trim();
+          if (!wanted) return folders[0]?.id ?? NOTE_FOLDER;
+          const found = folders.find((folder) => !folder.deletedAt && folder.name.trim() === wanted);
+          if (found) return found.id;
+          const id = uid();
+          folders.push({ id, name: wanted, color: '#64748B', createdAt: ts, updatedAt: ts, deletedAt: null });
+          return id;
+        };
+        const notes = kept.map((note) => ({
+          id: uid(),
+          title: note.title.trim() || note.body.split('\n')[0].slice(0, 120),
+          body: note.body,
+          folderId: folderId(note.folder),
+          tags: note.tags ?? [],
+          color: '#2D50E6',
+          pinned: note.pinned ?? false,
+          createdAt: note.createdAt ?? ts,
+          updatedAt: ts,
+          deletedAt: null,
+        }));
+        set((s) => ({ notes: [...notes, ...s.notes], noteFolders: folders }));
+        return notes.length;
       },
 
       applySnapshot: (snap) =>

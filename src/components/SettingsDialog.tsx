@@ -12,6 +12,7 @@ import {
   KeyRound,
   Keyboard,
   LogOut,
+  NotebookPen,
   Plus,
   RefreshCw,
   Share2,
@@ -26,6 +27,7 @@ import { ensureToken, forgetToken } from '../lib/google';
 import { listBackups, restoreBackup, type DriveFile } from '../lib/drive';
 import { downloadFile } from '../lib/utils';
 import { toTickTickCsv } from '../lib/exportCsv';
+import { importNotesFromFile } from '../lib/importNotes';
 import { authErrorKey } from '../lib/errorText';
 import { cn } from '../lib/utils';
 import { cleanSyncCode, newSyncCode } from '../lib/vault';
@@ -183,6 +185,7 @@ export const SettingsDialog = ({
   );
   const fileRef = useRef<HTMLInputElement>(null);
   const csvRef = useRef<HTMLInputElement>(null);
+  const notesRef = useRef<HTMLInputElement>(null);
 
   const clientIdNow = storedClientId || builtinClientId || clientId.trim();
 
@@ -336,6 +339,16 @@ const copyCode = async (value: string) => {
       toast(t('shareFailed'), { tone: 'danger' });
     } finally {
       setSharing(false);
+    }
+  };
+
+  const importNotesFile = async (file?: File | null) => {
+    if (!file) return;
+    try {
+      const added = useStore.getState().importNotes(await importNotesFromFile(file));
+      toast(added ? t('importNotesDone', { n: added }) : t('importError'), { tone: added ? 'success' : 'danger' });
+    } catch {
+      toast(t('importError'), { tone: 'danger' });
     }
   };
 
@@ -890,6 +903,9 @@ const copyCode = async (value: string) => {
               <button className="btn btn-ghost sm" type="button" onClick={() => csvRef.current?.click()}>
                 <FileSpreadsheet size={14} /> {t('importCsv')}
               </button>
+              <button className="btn btn-ghost sm" type="button" onClick={() => notesRef.current?.click()}>
+                <NotebookPen size={14} /> {t('importNotes')}
+              </button>
               <button className="btn btn-ghost sm" type="button" disabled={sharing} onClick={shareList}>
                 {sharing ? <RefreshCw size={14} className="spin" /> : <Share2 size={14} />} {t('shareCopyLink')}
               </button>
@@ -917,6 +933,18 @@ const copyCode = async (value: string) => {
                 e.target.value = '';
               }}
             />
+            <input
+              ref={notesRef}
+              type="file"
+              accept=".zip,.md,.markdown,.txt,.html,.htm,.json,.csv"
+              hidden
+              onChange={(e) => {
+                void importNotesFile(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
+            <p className="set-hint">{t('importNotesSteps')}</p>
+            <p className="set-hint">{t('importNotesHint')}</p>
             <p className="set-hint">{t('deviceLabel')}: <code dir="ltr">{useStore.getState().deviceId.slice(0, 8)}</code></p>
           </section>
 

@@ -134,7 +134,8 @@ const ar = {
   welcomeLater: 'تقدر تربط جوجل في أي وقت من الإعدادات.',
   googleBlockedHint:
     'ربط Google مقفول للحسابات الجديدة على النسخة دي حاليًا (المشروع لسه في وضع الاختبار عند صاحبه) — كمّل عادي بكل الميزات على جهازك، وزامن أجهزتك بكود من غير أي حساب.',
-  importTickTickHint: 'من TickTick: الإعدادات ← استيراد ← تصدير CSV، وارفع الملف هنا.',
+  importTickTickHint:
+    'من TickTick: الإعدادات ← استيراد ← تصدير CSV للمهام، أو ارفع ملاحظاتك هنا مباشرة (Markdown / ZIP / JSON) — الملف بيتم التعرف عليه لوحده.',
   syncedToast: 'تمت المزامنة مع Google Drive',
   clientIdLabel: 'Google Client ID',
   clientIdHelp: 'خطوة لمرة واحدة: اضغط الرابط بالأسفل ← «Web application» ← أضف رابط التطبيق في Authorized JavaScript origins ← Continue ← انسخ Client ID والصقه هنا.',
@@ -288,6 +289,12 @@ const ar = {
   exportCsv: 'تصدير CSV (متوافق مع TickTick)',
   exportedCsvToast: 'تم تنزيل ملف CSV يفتح في TickTick أو Excel',
   importCsv: 'استيراد من TickTick (CSV)',
+  importNotes: 'استيراد ملاحظات (ZIP / Markdown / JSON)',
+  importNotesDone: 'تم استيراد {n} ملاحظة',
+  importNotesHint:
+    'يقبل: ZIP فيه ملفات .md أو .html أو .txt، أو ملف Markdown واحد، أو JSON ملاحظات (TickTick/Notion/EverNote)، أو CSV فيه عنوان ومحتوى. المجلد في المسار يتحول لمجلد ملاحظات.',
+  importNotesSteps:
+    'من TickTick: اضغط كليك يمين على الملاحظة ← Export ← Markdown (أو حدد الملاحظات ← تصدير)، ثم ارمِ الملف أو الـZIP هنا.',
   importCsvDone: 'اتضاف {n} مهمة من الملف',
   importData: 'استيراد نسخة',
   resetData: 'مسح كل البيانات',
@@ -735,7 +742,8 @@ const en: Record<Key, string> = {
   welcomeLater: 'You can connect Google any time from Settings.',
   googleBlockedHint:
     'Google sign-in is closed to new accounts on this deployment right now (the OAuth project is still in Testing) — everything works on this device, and you can sync devices with a code and no account.',
-  importTickTickHint: 'In TickTick: Settings → Import → Export CSV, then upload the file here.',
+  importTickTickHint:
+    'In TickTick: Settings → Import → Export CSV for tasks — or drop your notes here directly (Markdown / ZIP / JSON). The file type is detected for you.',
   syncedToast: 'Synced with Google Drive',
   clientIdLabel: 'Google Client ID',
   clientIdHelp: 'One-time step: open the link below → “Web application” → add this app URL to Authorized JavaScript origins → Continue → copy the Client ID here.',
@@ -889,6 +897,12 @@ const en: Record<Key, string> = {
   exportCsv: 'Export CSV (TickTick-compatible)',
   exportedCsvToast: 'The CSV opens in TickTick or Excel',
   importCsv: 'Import from TickTick (CSV)',
+  importNotes: 'Import notes (ZIP / Markdown / JSON)',
+  importNotesDone: 'Imported {n} notes',
+  importNotesHint:
+    'Accepts a ZIP of .md/.html/.txt files, a single Markdown file, a notes JSON export (TickTick/Notion/EverNote) or a CSV with a title and a body column. A folder in the path becomes a notes folder.',
+  importNotesSteps:
+    'In TickTick: right-click the note → Export → Markdown (or select notes → Export), then drop the file or ZIP here.',
   importCsvDone: 'Added {n} tasks from the file',
   importData: 'Import backup',
   resetData: 'Erase all data',

@@ -4,6 +4,7 @@ import { useStore, useT } from '../store';
 import { connectGoogle } from '../lib/sync';
 import { activeClientId } from '../lib/config';
 import { requestToken } from '../lib/google';
+import { importNotesFromFile } from '../lib/importNotes';
 import { authErrorKey } from '../lib/errorText';
 import { Modal } from './ui';
 
@@ -13,6 +14,7 @@ export const WelcomeDialog = () => {
   const settings = useStore((s) => s.settings);
   const updateSettings = useStore((s) => s.updateSettings);
   const importTickTickCsv = useStore((s) => s.importTickTickCsv);
+  const importNotes = useStore((s) => s.importNotes);
   const toast = useStore((s) => s.toast);
   const clientId = useStore((s) => activeClientId(s));
   const hasClient = Boolean(clientId);
@@ -59,8 +61,13 @@ export const WelcomeDialog = () => {
     if (!file) return;
     setBusy('import');
     try {
-      const added = importTickTickCsv(await file.text());
-      toast(added ? t('importCsvDone', { n: added }) : t('importError'), { tone: added ? 'success' : 'danger' });
+      const text = /^(.+)\.csv$/i.test(file.name) ? await file.text() : '';
+      // A TickTick CSV carries Due Date/Status columns; a CSV without them is a notes list.
+      const isTaskCsv = Boolean(text) && /due date|status|completed|is check list/i.test(text.slice(0, 1000));
+      const added = isTaskCsv ? importTickTickCsv(text) : importNotes(await importNotesFromFile(file));
+      toast(added ? t(isTaskCsv ? 'importCsvDone' : 'importNotesDone', { n: added }) : t('importError'), {
+        tone: added ? 'success' : 'danger',
+      });
       if (added) close();
     } catch {
       toast(t('importError'), { tone: 'danger' });
@@ -146,7 +153,7 @@ export const WelcomeDialog = () => {
       <input
         ref={fileRef}
         type="file"
-        accept=".csv,text/csv"
+        accept=".csv,.zip,.md,.markdown,.txt,.html,.htm,.json,text/csv"
         hidden
         onChange={(e) => {
           void importFile(e.target.files?.[0]);
