@@ -495,7 +495,7 @@ input, select, textarea { font: inherit; color: inherit; }
 .ghost-input { flex: 1; min-width: 90px; border: 0; background: transparent; font-size: 12.5px; padding: 4px 2px; }
 .ghost-input:focus { outline: none; }
 .subtasks { display: flex; flex-direction: column; gap: 2px; }
-.subtask { display: flex; align-items: center; gap: 8px; padding: 4px 2px; border-radius: 8px; }
+.subtask { display: flex; align-items: center; gap: 8px; padding: 4px 2px; border-radius: 8px; cursor: grab; }
 .subtask:hover { background: var(--surface-2); }
 .subtask input { flex: 1; border: 0; background: transparent; font-size: 12.5px; padding: 2px 0; }
 .subtask input:focus { outline: none; }

@@ -678,8 +678,27 @@ export const TaskEditor = () => {
             )}
           </div>
           <div className="subtasks">
-            {task.subtasks.map((sub) => (
-              <div key={sub.id} className={cn('subtask', sub.done && 'is-done')}>
+            {task.subtasks.map((sub, index) => (
+              <div
+                key={sub.id}
+                className={cn('subtask', sub.done && 'is-done')}
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('text/plain', String(index));
+                }}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  const from = Number(e.dataTransfer.getData('text/plain'));
+                  if (Number.isNaN(from) || from === index) return;
+                  const next = [...task.subtasks];
+                  const [moved] = next.splice(from, 1);
+                  next.splice(index, 0, moved);
+                  patch({ subtasks: next });
+                }}
+              >
                 <button
                   className="check sm"
                   onClick={() =>
