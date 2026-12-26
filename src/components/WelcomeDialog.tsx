@@ -98,6 +98,16 @@ export const WelcomeDialog = () => {
         <ShieldCheck size={14} /> {t('privacyNote')}
       </p>
 
+      <p className="welcome-legal">
+        <a href="/privacy" target="_blank" rel="noreferrer">
+          {t('privacyPolicy')}
+        </a>
+        <span aria-hidden="true">·</span>
+        <a href="/terms" target="_blank" rel="noreferrer">
+          {t('termsOfUse')}
+        </a>
+      </p>
+
       <input
         ref={fileRef}
         type="file"
