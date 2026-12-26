@@ -202,3 +202,30 @@ test('the ics proxy rejects bad input and parses a real feed', async () => {
     globalThis.fetch = original;
   }
 });
+
+test('the public config endpoint exposes the deployment client or null', async () => {
+  const bare = { ASSETS: { fetch: () => new Response('asset') } } as never;
+  const withId = {
+    ASSETS: { fetch: () => new Response('asset') },
+    GOOGLE_CLIENT_ID: ' 123-abc.apps.googleusercontent.com ',
+  } as never;
+
+  const empty = await worker.fetch(new Request('https://app.test/api/config'), bare);
+  assert.deepEqual(await empty.json(), { googleClientId: null });
+
+  const set = await worker.fetch(new Request('https://app.test/api/config'), withId);
+  assert.deepEqual(await set.json(), { googleClientId: '123-abc.apps.googleusercontent.com' });
+});
+
+test('google search console can verify ownership without a rebuild', async () => {
+  const env = { ASSETS: { fetch: () => new Response('<html><head></head><body>app</body></html>') } } as never;
+  const file = await worker.fetch(new Request('https://app.test/google1a2b3c4d5e6f.html'), env);
+  assert.equal(await file.text(), 'google-site-verification: google1a2b3c4d5e6f.html');
+
+  const tagged = await worker.fetch(new Request('https://app.test/'), {
+    ASSETS: { fetch: () => new Response('<html><head><title>مهام</title></head><body>app</body></html>') },
+    GOOGLE_SITE_VERIFICATION: 'tok-"en"',
+  } as never);
+  const html = await tagged.text();
+  assert.match(html, /<meta name="google-site-verification" content="tok-en" \/><\/head>/);
+});

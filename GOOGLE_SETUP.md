@@ -75,8 +75,39 @@ https://ticktick.<اسم-حسابك>.workers.dev
 | `Google hasn't verified this app` | التطبيق في وضع Testing | Advanced ← Go to Maham (unsafe) — طبيعي |
 | `missing-client-id` | لم يُحفظ الـ Client ID | الإعدادات ← المزامنة ← الصق Client ID واحفظ |
 
-> نشر التطبيق للناس (Publishing status → In production) مع `drive.appdata` يطلب
-> **Verification** من Google؛ غير مطلوب للاستخدام الشخصي.
+> **`drive.appdata` نطاق «غير حساس»** عند Google، فالنشر للناس غالبًا يمرّ من غير
+> مراجعة. لكن Google تفحص شيئين: **مِلكية الدومين** و**تطابق اسم التطبيق مع الصفحة**.
+
+## النشر للعام: Publishing status → In production
+
+1. **طابق الاسم أولًا.** اكتب في **Branding → App name** نفس الاسم الظاهر على الموقع
+   (`مهام` أو `مهام — Maham`). أي اسم مختلف (مثل `My ToDo List`) يرفضه Google برسالة
+   «app name does not match the app name on your home page».
+2. **وثّق ملكية الدومين** في Google Search Console:
+   - <https://search.google.com/search-console> ← **Add property** ← **URL prefix** ←
+     `https://ticktick.mahmoud-mongihr.workers.dev/`
+   - اختر طريقة **HTML file**: سيعطيك اسمًا مثل `google1a2b3c4d5e6f.html`.
+     **مش محتاج ترفع أي ملف** — الـWorker يرد على أي مسار بهذا الشكل تلقائيًا
+     بمحتوى `google-site-verification: google….html`.
+   - أو طريقة **HTML tag**: انسخ قيمة `content` وضعها في متغير الـWorker باسم
+     `GOOGLE_SITE_VERIFICATION`، والـWorker يحقن `<meta name="google-site-verification">`
+     في الصفحة الرئيسية عند الطلب.
+   - اضغط **Verify**.
+3. انتظر **24 ساعة** كما تقول رسالة Google، ثم ارجع لـ **Audience → Publish app**.
+4. لو رفض Google دومين `*.workers.dev` نفسه (بعض الحسابات ترفضه لأنه دومين مشترك)،
+   اربط دومينًا تملكه بالـWorker (Cloudflare ← Worker ← Settings ← Domains & Routes ←
+   Custom domain) وحدّث الـ origins في الـOAuth client والروابط في Branding.
+
+### هل تقدر تنشر من غير هذه الخطوات؟
+
+جرّب أولًا: اترك **Application home page / privacy policy / terms of service** فاضية في
+Branding واحفظ، ثم اضغط **Publish app**. كثير من التطبيقات ذات النطاقات غير الحساسة
+تُنشر هكذا مباشرة بدون تحقق ملكية.
+
+### حل مؤقت أثناء التحقق
+
+في **Audience → Test users** أضف حتى 100 بريد؛ كلهم يستطيعون استخدام زر Google فورًا
+حتى يكتمل النشر.
 
 ## التأكد أن الملف رُفع
 

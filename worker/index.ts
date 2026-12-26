@@ -7,6 +7,8 @@ interface Env {
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;
   GOOGLE_CLIENT_ID?: string;
+  /** value of the meta tag Google Search Console hands out for site verification */
+  GOOGLE_SITE_VERIFICATION?: string;
 }
 
 interface PushItem {
@@ -318,6 +320,26 @@ export default {
         return json({ error: error instanceof Error ? error.message : 'error' }, 500);
       }
     }
+    // Google Search Console's "HTML file" check: answering it directly means the owner
+    // never has to rebuild just to drop google<token>.html into the assets.
+    const googleFile = url.pathname.match(/^\/(google[0-9a-zA-Z_-]{6,})\.html$/);
+    if (googleFile) {
+      return new Response(`google-site-verification: ${googleFile[1]}.html`, {
+        headers: { 'content-type': 'text/html; charset=utf-8' },
+      });
+    }
+
+    if (env.GOOGLE_SITE_VERIFICATION?.trim() && (url.pathname === '/' || url.pathname === '/index.html')) {
+      const asset = await env.ASSETS.fetch(request);
+      const html = await asset.text();
+      const tag = `<meta name="google-site-verification" content="${env.GOOGLE_SITE_VERIFICATION.trim().replace(/"/g, '')}" />`;
+      const headers = new Headers(asset.headers);
+      headers.delete('content-length');
+      headers.delete('etag');
+      headers.set('cache-control', 'no-store');
+      return new Response(html.replace('</head>', `${tag}</head>`), { status: asset.status, headers });
+    }
+
     return env.ASSETS.fetch(request);
   },
 
