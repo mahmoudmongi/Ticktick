@@ -225,9 +225,22 @@ export const readZipEntries = async (buffer: ArrayBuffer): Promise<{ name: strin
   return entries;
 };
 
+/** Archives usually wrap everything in one folder (TickTick/, Export-2026/); it is not a notes folder. */
+const stripCommonRoot = (files: { name: string; text: string }[]) => {
+  const parts = (name: string) => name.split('/').filter(Boolean);
+  if (files.length === 1) {
+    const segments = parts(files[0].name);
+    return segments.length < 3 ? files : [{ ...files[0], name: segments.slice(1).join('/') }];
+  }
+  if (!files.every((file) => parts(file.name).length >= 2)) return files;
+  const root = parts(files[0].name)[0];
+  if (!files.every((file) => parts(file.name)[0] === root)) return files;
+  return files.map((file) => ({ ...file, name: parts(file.name).slice(1).join('/') }));
+};
+
 /** Routes every file in a dropped archive to the matching parser. */
-export const parseNoteFiles = (files: { name: string; text: string }[]): ImportedNote[] =>
-  files.flatMap((file) => {
+export const parseNoteFiles = (input: { name: string; text: string }[]): ImportedNote[] =>
+  stripCommonRoot(input).flatMap((file) => {
     if (/\.json$/i.test(file.name) || /\.csv$/i.test(file.name)) {
       const parsed = /\.json$/i.test(file.name) ? parseNotesJson(file.text) : parseNotesCsv(file.text);
       const folder = noteFolderOf(file.name);

@@ -49,9 +49,11 @@ test('content that is HTML is converted instead of being stored as tags soup', (
 });
 
 test('a markdown file takes its title from the name and its folder from the path', () => {
-  const [note] = parseNoteFiles([{ name: 'ملاحظاتي/العمل/عقد-العميل.md', text: '# عقد\n\nبند الدفع' }]);
+  const [note] = parseNoteFiles([{ name: 'العمل/عقد-العميل.md', text: '# عقد\n\nبند الدفع' }]);
   assert.equal(note.title, 'عقد العميل');
-  assert.equal(note.folder, 'ملاحظاتي / العمل');
+  assert.equal(note.folder, 'العمل');
+  const [deep] = parseNoteFiles([{ name: 'تصدير-٢٠٢٦/العمل/عقد-العميل.md', text: 'بند' }]);
+  assert.equal(deep.folder, 'العمل');
   assert.equal(note.body, '# عقد\n\nبند الدفع');
 });
 
@@ -81,6 +83,17 @@ test('a zip of markdown files is read entry by entry', async () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('a single wrapping folder in the archive is not turned into a notes folder', () => {
+  const notes = parseNoteFiles([
+    { name: 'TickTick/العمل/عقد.md', text: 'بند' },
+    { name: 'TickTick/شخصي/خطة.md', text: 'خطة' },
+  ]);
+  assert.deepEqual(notes.map((note) => [note.title, note.folder]), [
+    ['عقد', 'العمل'],
+    ['خطة', 'شخصي'],
+  ]);
 });
 
 test('junk input yields no notes instead of throwing', () => {
