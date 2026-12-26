@@ -1,5 +1,17 @@
 import { useState } from 'react';
-import { CalendarClock, ChevronDown, ChevronLeft, ChevronRight, Flag, ListChecks, MessageSquare, Paperclip, Pin, Plus } from 'lucide-react';
+import {
+  CalendarClock,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Flag,
+  Link2,
+  ListChecks,
+  MessageSquare,
+  Paperclip,
+  Pin,
+  Plus,
+} from 'lucide-react';
 import { useStore, useT } from '../store';
 import type { ColumnGroupId, ColumnId } from '../lib/columns';
 import { buildColumns } from '../lib/columns';
@@ -172,8 +184,14 @@ export const ColumnBoard = ({ view, tasks }: { view: View; tasks: Task[] }) => {
                                 )}
                                 {(task.links?.length ?? 0) > 0 && (
                                   <span className="card-flag">
-                                    <Paperclip size={11} />
+                                    <Link2 size={11} />
                                     {task.links!.length}
+                                  </span>
+                                )}
+                                {(task.attachments?.length ?? 0) > 0 && (
+                                  <span className="card-flag">
+                                    <Paperclip size={11} />
+                                    {task.attachments!.length}
                                   </span>
                                 )}
                               </div>

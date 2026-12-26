@@ -3,7 +3,7 @@ import { Check, ChevronLeft, ChevronRight, Flame, Minus, Plus } from 'lucide-rea
 import { useStore, useT } from '../store';
 import { cn } from '../lib/utils';
 import { allDayNames, fromKey, monthMatrix, monthName, todayKey } from '../lib/date';
-import { habitDayDone, habitStreak, habitTarget } from '../lib/select';
+import { habitDayDone, habitStreak, habitTarget, habitYear } from '../lib/select';
 import { EntityIcon, Modal } from './ui';
 
 export const HabitDetail = ({ habitId, onClose }: { habitId: string | null; onClose: () => void }) => {
@@ -21,6 +21,7 @@ export const HabitDetail = ({ habitId, onClose }: { habitId: string | null; onCl
   const [selected, setSelected] = useState(todayKey());
 
   const cells = useMemo(() => monthMatrix(cursor.y, cursor.m, weekStart), [cursor, weekStart]);
+  const yearCells = useMemo(() => (habit ? habitYear(habit, weekStart, 26) : []), [habit, weekStart]);
   const dayLetters = useMemo(() => {
     const names = allDayNames(lang, true);
     return [...names.slice(weekStart), ...names.slice(0, weekStart)];
@@ -107,6 +108,33 @@ export const HabitDetail = ({ habitId, onClose }: { habitId: string | null; onCl
             </button>
           );
         })}
+      </div>
+
+      <div className="habit-heat">
+        <div className="habit-heat-head">
+          <span className="meta-text">{t('habitHeatmap')}</span>
+          <div className="habit-heat-legend" aria-hidden="true">
+            {[0, 1, 2, 3, 4].map((level) => (
+              <i key={level} className={cn('heat-cell', `l${level}`)} style={{ ['--hc' as string]: habit.color }} />
+            ))}
+          </div>
+        </div>
+        <div className="habit-heat-grid" role="img" aria-label={t('habitHeatmap')}>
+          {yearCells.map((cell) => (
+            <button
+              key={cell.key}
+              type="button"
+              title={`${cell.key} · ${habit.log[cell.key] ?? 0}`}
+              className={cn('heat-cell', `l${cell.level}`, cell.isToday && 'is-today', cell.isFuture && 'is-future')}
+              style={{ ['--hc' as string]: habit.color }}
+              onClick={() => {
+                const day = fromKey(cell.key);
+                setCursor({ y: day.getFullYear(), m: day.getMonth() });
+                setSelected(cell.key);
+              }}
+            />
+          ))}
+        </div>
       </div>
 
       <div className="habit-detail-foot">

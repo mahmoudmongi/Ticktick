@@ -216,6 +216,18 @@ export const habitMonth = (habit: Habit, weekStart: 0 | 6, weeks = 5) => {
   });
 };
 
+/** intensity 0-4 for contribution graphs: 0 = nothing, 4 = target met */
+export const habitLevel = (habit: Habit, key: string) => {
+  const count = habit.log[key] ?? 0;
+  if (count <= 0) return 0;
+  const target = habitTarget(habit);
+  if (count >= target) return 4;
+  return Math.min(3, Math.max(1, Math.ceil((count / target) * 3)));
+};
+
+export const habitYear = (habit: Habit, weekStart: 0 | 6, weeks = 26) =>
+  habitMonth(habit, weekStart, weeks).map((cell) => ({ ...cell, level: habitLevel(habit, cell.key) }));
+
 export const habitMonthRate = (habit: Habit, weekStart: 0 | 6, weeks = 5) => {
   const cells = habitMonth(habit, weekStart, weeks).filter((c) => !c.isFuture);
   const done = cells.filter((c) => c.done).length;

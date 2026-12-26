@@ -49,6 +49,8 @@ export interface Task extends Syncable {
   links?: TaskLink[];
   /** discussion thread on the task */
   comments?: TaskComment[];
+  /** files kept in IndexedDB (metadata only, bytes stay on this device) */
+  attachments?: TaskAttachment[];
   /** pinned tasks float to the top of their column */
   pinned?: boolean;
   /** consciously abandoned: kept for the record, hidden from the open lists */
@@ -186,6 +188,14 @@ export interface Note extends Syncable {
   color: string;
   pinned: boolean;
   createdAt: number;
+}
+
+export interface TaskAttachment {
+  id: string;
+  name: string;
+  type: string;
+  size: number;
+  addedAt: number;
 }
 
 export interface TaskComment {

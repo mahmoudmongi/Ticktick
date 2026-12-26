@@ -8,6 +8,7 @@ import { addDays, todayKey } from './lib/date';
 import { tr, type Key } from './i18n';
 import { mergeSnapshot } from './lib/merge';
 import { uid } from './lib/utils';
+import { attachmentError, deleteAttachmentFile, saveAttachment, type AttachmentErrorKey } from './lib/attachments';
 
 export { INBOX } from './lib/constants';
 export { nextOccurrence } from './lib/recurrence';
@@ -205,6 +206,8 @@ interface State {
   deleteNoteFolder: (id: string) => void;
   addComment: (taskId: string, body: string) => void;
   deleteComment: (taskId: string, commentId: string) => void;
+  attachFile: (taskId: string, file: File) => Promise<AttachmentErrorKey | null>;
+  detachFile: (taskId: string, attachmentId: string) => void;
 
   addTemplate: (input: Omit<TaskTemplate, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'>) => string;
   deleteTemplate: (id: string) => void;
@@ -437,8 +440,11 @@ export const useStore = create<State>()(
           tasks: s.tasks.map((t) => (t.id === id ? { ...t, deletedAt: null, updatedAt: now() } : t)),
         })),
 
-      destroyTask: (id) =>
-        set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id), selectedTaskId: s.selectedTaskId === id ? null : s.selectedTaskId })),
+      destroyTask: (id) => {
+        const task = get().tasks.find((t) => t.id === id);
+        task?.attachments?.forEach((file) => void deleteAttachmentFile(file.id));
+        set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id), selectedTaskId: s.selectedTaskId === id ? null : s.selectedTaskId }));
+      },
 
       moveTaskToProject: (id, projectId) => get().updateTask(id, { projectId }),
 
@@ -529,7 +535,13 @@ export const useStore = create<State>()(
           };
         }),
 
-      emptyTrash: () => set((s) => ({ tasks: s.tasks.filter((t) => !t.deletedAt) })),
+      emptyTrash: () => {
+        for (const task of get().tasks) {
+          if (!task.deletedAt) continue;
+          task.attachments?.forEach((file) => void deleteAttachmentFile(file.id));
+        }
+        set((s) => ({ tasks: s.tasks.filter((t) => !t.deletedAt) }));
+      },
 
       addProject: (name, color, icon) => {
         const id = uid();
@@ -701,6 +713,36 @@ export const useStore = create<State>()(
               : task,
           ),
         })),
+
+      attachFile: async (taskId, file) => {
+        const error = attachmentError(file);
+        if (error) return error;
+        const meta = await saveAttachment(file).catch(() => null);
+        if (!meta) return 'fileSaveFailed';
+        set((s) => ({
+          tasks: s.tasks.map((task) =>
+            task.id === taskId
+              ? { ...task, attachments: [...(task.attachments ?? []), meta], updatedAt: now() }
+              : task,
+          ),
+        }));
+        return null;
+      },
+
+      detachFile: (taskId, attachmentId) => {
+        void deleteAttachmentFile(attachmentId);
+        set((s) => ({
+          tasks: s.tasks.map((task) =>
+            task.id === taskId
+              ? {
+                  ...task,
+                  attachments: (task.attachments ?? []).filter((a) => a.id !== attachmentId),
+                  updatedAt: now(),
+                }
+              : task,
+          ),
+        }));
+      },
 
       addHabit: (name, color, icon, target, reminderTime = null, perDay = 1) => {
         const id = uid();

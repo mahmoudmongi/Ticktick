@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Bell,
+  CalendarDays,
   CloudDownload,
   CloudUpload,
   Copy,
@@ -30,6 +31,7 @@ import { todayKey } from '../lib/date';
 import { useInstall } from '../hooks/useInstall';
 import { promptInstall } from '../lib/pwa';
 import { buildSharePayload, encodeShare, shareUrl } from '../lib/share';
+import { buildIcs } from '../lib/icsBuild';
 
 export const SettingsDialog = ({
   open,
@@ -697,6 +699,21 @@ export const SettingsDialog = ({
                 onClick={() => downloadFile(`maham-${todayKey()}.json`, JSON.stringify(snapshot(), null, 2))}
               >
                 <Download size={14} /> {t('exportData')}
+              </button>
+              <button
+                className="btn btn-ghost sm"
+                type="button"
+                onClick={() => {
+                  const state = useStore.getState();
+                  downloadFile(
+                    `maham-calendar-${todayKey()}.ics`,
+                    buildIcs(state.tasks, state.projects, { calendarName: state.settings.lang === 'ar' ? 'مهام' : 'Maham' }),
+                    'text/calendar;charset=utf-8',
+                  );
+                  state.toast(t('exportedIcsToast'), { tone: 'success' });
+                }}
+              >
+                <CalendarDays size={14} /> {t('exportIcs')}
               </button>
               <button className="btn btn-ghost sm" type="button" onClick={() => fileRef.current?.click()}>
                 <Upload size={14} /> {t('importData')}

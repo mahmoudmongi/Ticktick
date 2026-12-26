@@ -11,6 +11,7 @@ import {
   Link2,
   ListChecks,
   MessageSquare,
+  Paperclip,
   Repeat,
   RotateCcw,
   Trash2,
@@ -182,6 +183,11 @@ export const TaskRow = ({
           {(task.comments?.length ?? 0) > 0 && (
             <span className="chip subtle">
               <MessageSquare size={11} /> {task.comments!.length}
+            </span>
+          )}
+          {(task.attachments?.length ?? 0) > 0 && (
+            <span className="chip subtle">
+              <Paperclip size={11} /> {task.attachments!.length}
             </span>
           )}
           {task.tags.map((tag) => (

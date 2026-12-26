@@ -20,6 +20,8 @@ import {
   FilePlus2,
   MessageSquare,
   Send,
+  Paperclip,
+  Download,
 } from 'lucide-react';
 import { INBOX, useStore, useT } from '../store';
 import type { Priority, Recurrence, RepeatUnit } from '../types';
@@ -29,6 +31,7 @@ import { allDayNames, fmtDateLong, fromKey, todayKey } from '../lib/date';
 import { commentStamp } from '../lib/relative';
 import { REMINDER_CHOICES, reminderLabel as labelFor, taskReminders } from '../lib/reminders';
 import { withScheme } from '../lib/links';
+import { downloadAttachment, fileSizeText, openAttachment } from '../lib/attachments';
 
 const REPEATS: Recurrence[] = ['none', 'daily', 'weekdays', 'weekly', 'monthly', 'yearly', 'custom'];
 
@@ -46,6 +49,8 @@ export const TaskEditor = () => {
   const addTemplate = useStore((s) => s.addTemplate);
   const addComment = useStore((s) => s.addComment);
   const deleteComment = useStore((s) => s.deleteComment);
+  const attachFile = useStore((s) => s.attachFile);
+  const detachFile = useStore((s) => s.detachFile);
   const restoreTask = useStore((s) => s.restoreTask);
   const selectTask = useStore((s) => s.selectTask);
   const toast = useStore((s) => s.toast);
@@ -53,6 +58,7 @@ export const TaskEditor = () => {
   const [tagInput, setTagInput] = useState('');
   const [subInput, setSubInput] = useState('');
   const [commentInput, setCommentInput] = useState('');
+  const fileRef = useRef<HTMLInputElement>(null);
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const aliveProjects = useMemo(() => live(projects).sort((a, b) => a.order - b.order), [projects]);
 
@@ -507,6 +513,73 @@ export const TaskEditor = () => {
           >
             <Plus size={13} /> {t('addLink')}
           </button>
+        </div>
+
+        <div className="block">
+          <div className="block-head">
+            <Paperclip size={14} />
+            <span>{t('attachmentsLabel')}</span>
+            {(task.attachments ?? []).length > 0 && <em className="block-count">{(task.attachments ?? []).length}</em>}
+          </div>
+          <ul className="file-list">
+            {(task.attachments ?? []).map((file) => (
+              <li key={file.id}>
+                <span className="file-icon">{file.type.startsWith('image/') ? '🖼️' : '📄'}</span>
+                <div className="file-meta">
+                  <strong title={file.name}>{file.name}</strong>
+                  <span>{fileSizeText(file.size)}</span>
+                </div>
+                <button
+                  className="icon-btn sm"
+                  type="button"
+                  aria-label={t('openFile')}
+                  onClick={async () => {
+                    if (!(await openAttachment(file))) {
+                      toast(t('fileMissing'), { tone: 'danger' });
+                    }
+                  }}
+                >
+                  <ExternalLink size={13} />
+                </button>
+                <button
+                  className="icon-btn sm"
+                  type="button"
+                  aria-label={t('download')}
+                  onClick={async () => {
+                    if (!(await downloadAttachment(file))) toast(t('fileMissing'), { tone: 'danger' });
+                  }}
+                >
+                  <Download size={13} />
+                </button>
+                <button
+                  className="icon-btn sm danger"
+                  type="button"
+                  aria-label={t('delete')}
+                  onClick={() => detachFile(task.id, file.id)}
+                >
+                  <X size={13} />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <input
+            ref={fileRef}
+            type="file"
+            hidden
+            multiple
+            onChange={async (event) => {
+              const files = [...(event.target.files ?? [])];
+              event.target.value = '';
+              for (const file of files) {
+                const error = await attachFile(task.id, file);
+                if (error) toast(t(error), { tone: 'danger' });
+              }
+            }}
+          />
+          <button className="btn btn-ghost sm" type="button" onClick={() => fileRef.current?.click()}>
+            <Plus size={13} /> {t('addFile')}
+          </button>
+          <p className="meta-text">{t('attachmentsHint')}</p>
         </div>
 
         <div className="block">
