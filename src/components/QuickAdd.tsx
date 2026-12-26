@@ -26,7 +26,11 @@ export const QuickAdd = () => {
   }, [view]);
 
   useEffect(() => {
-    const focus = () => inputRef.current?.focus();
+    const focus = (event: Event) => {
+      const prefill = (event as CustomEvent<string | undefined>).detail;
+      if (typeof prefill === 'string' && prefill.trim()) setValue(prefill.trim());
+      inputRef.current?.focus();
+    };
     window.addEventListener('maham:quickadd', focus);
     return () => window.removeEventListener('maham:quickadd', focus);
   }, []);

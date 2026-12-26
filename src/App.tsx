@@ -21,6 +21,7 @@ import { TimelineView } from './components/TimelineView';
 import { CountdownView } from './components/CountdownView';
 import { NotesView } from './components/NotesView';
 import { SharedView } from './components/SharedView';
+import { MiniView } from './components/MiniView';
 import { readShareToken } from './lib/share';
 import { QuickAdd } from './components/QuickAdd';
 import { TaskEditor } from './components/TaskEditor';
@@ -47,6 +48,7 @@ export default function App() {
   const [settingsFocus, setSettingsFocus] = useState<string | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [shareToken, setShareToken] = useState(() => readShareToken());
+  const [mini, setMini] = useState(() => new URLSearchParams(window.location.search).get('view') === 'mini');
 
   useReminders();
 
@@ -96,6 +98,17 @@ export default function App() {
           tone: 'success',
         });
       }
+    }
+    const shared = params.get('text') || params.get('title') || '';
+    if (shared.trim() || params.has('quick')) {
+      const prefill = [params.get('title'), params.get('text'), params.get('url')]
+        .filter((part): part is string => Boolean(part && part.trim()))
+        .join(' ')
+        .trim();
+      window.setTimeout(
+        () => window.dispatchEvent(new CustomEvent('maham:quickadd', { detail: prefill || undefined })),
+        150,
+      );
     }
     if (params.has('settings')) {
       setSettingsFocus(params.get('settings') || null);
@@ -261,6 +274,18 @@ export default function App() {
     view.type === 'filter' ||
     (view.type === 'smart' && ['inbox', 'today', 'next7', 'all', 'completed', 'trash'].includes(view.id));
   const showQuickAdd = view.type !== 'smart' || !['calendar', 'board', 'matrix', 'focus', 'habits', 'stats', 'timeline', 'countdown', 'notes', 'trash', 'completed'].includes(view.id);
+
+  if (mini) {
+    return (
+      <MiniView
+        onOpen={() => {
+          window.history.replaceState(null, '', `${window.location.pathname}?view=today`);
+          setMini(false);
+          setView({ type: 'smart', id: 'today' });
+        }}
+      />
+    );
+  }
 
   if (shareToken) {
     return (
