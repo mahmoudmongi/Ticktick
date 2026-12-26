@@ -12,6 +12,8 @@ interface PushItem {
   title: string;
   body: string;
   url: string;
+  kind?: 'task' | 'habit' | 'digest';
+  ref?: string;
 }
 
 interface Subscription {
@@ -212,6 +214,28 @@ const handleApi = async (request: Request, env: Env, url: URL) => {
     return json({ ok: true, count: items.length });
   }
 
+  if (route === 'snooze') {
+    const endpoint = String(body.endpoint ?? '');
+    const item = body.item as PushItem | undefined;
+    const minutes = Math.min(1440, Math.max(1, Number(body.minutes ?? 30)));
+    if (!endpoint || !item?.id) return json({ error: 'bad-request' }, 400);
+
+    const list = await env.PUSH.list({ prefix: 'sub:' });
+    for (const entry of list.keys) {
+      const deviceId = entry.name.slice(4);
+      const record = await readRecord(env, deviceId);
+      if (!record || record.subscription.endpoint !== endpoint) continue;
+      const at = Date.now() + minutes * 60_000;
+      record.items = [
+        ...record.items,
+        { ...item, id: `${item.id}:sn${at}`, at },
+      ].slice(-400);
+      await writeRecord(env, deviceId, record);
+      return json({ ok: true, at });
+    }
+    return json({ error: 'unknown-device' }, 404);
+  }
+
   if (route === 'unsubscribe') {
     const deviceId = String(body.deviceId ?? '');
     if (deviceId) await env.PUSH.delete(`sub:${deviceId}`);
@@ -274,6 +298,9 @@ export default {
             url: item.url,
             tag: item.id,
             at: item.at,
+            kind: item.kind,
+            ref: item.ref,
+            item,
           });
           if (response.status === 404 || response.status === 410) {
             stale = true;

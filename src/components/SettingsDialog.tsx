@@ -1,24 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  Bell,
-  CloudDownload,
-  CloudUpload,
-  Download,
-  Copy,
-  ExternalLink,
-  HardDriveDownload,
-  Keyboard,
-  LogOut,
-  RefreshCw,
-  Upload,
-} from 'lucide-react';
+import { Bell, CloudDownload, CloudUpload, Copy, Download, ExternalLink, FileSpreadsheet, HardDriveDownload, Keyboard, LogOut, RefreshCw, Upload } from 'lucide-react';
 import { useStore, useT } from '../store';
+import { parseTickTickCsv } from '../lib/importCsv';
 import { buildPushItems, disablePush, enablePush, pushPermission, pushSupported, sendTestPush, syncPushSchedule } from '../lib/push';
 import { live } from '../lib/select';
 import { connectGoogle, syncNow } from '../lib/sync';
 import { ensureToken, forgetToken } from '../lib/google';
 import { listBackups, restoreBackup, type DriveFile } from '../lib/drive';
-import { downloadFile } from '../lib/utils';
+import { downloadFile, PROJECT_COLORS } from '../lib/utils';
 import { cn } from '../lib/utils';
 import { ConfirmDialog, Modal, Segmented } from './ui';
 import { todayKey } from '../lib/date';
@@ -73,14 +62,15 @@ export const SettingsDialog = ({
       const state = useStore.getState();
       await syncPushSchedule(
         deviceId,
-        buildPushItems(
-          state.tasks,
-          state.projects,
-          state.settings.lang,
-          Date.now(),
-          state.habits,
-          state.settings.digestTime ?? null,
-        ),
+        buildPushItems(state.tasks, state.projects, {
+          lang: state.settings.lang,
+          habits: state.habits,
+          digestTime: state.settings.digestTime ?? null,
+          quiet:
+            state.settings.quietFrom && state.settings.quietTo
+              ? { from: state.settings.quietFrom, to: state.settings.quietTo }
+              : null,
+        }),
       );
       toast(t('pushEnabledToast'), { tone: 'success' });
     } catch (err) {
@@ -135,6 +125,7 @@ export const SettingsDialog = ({
     typeof Notification === 'undefined' ? 'denied' : Notification.permission,
   );
   const fileRef = useRef<HTMLInputElement>(null);
+  const csvRef = useRef<HTMLInputElement>(null);
 
   const activeClientId = storedClientId || clientId.trim();
 
@@ -213,6 +204,42 @@ export const SettingsDialog = ({
       if (parsed?.app !== 'maham') throw new Error('invalid');
       applySnapshot(parsed);
       toast(t('importedToast'), { tone: 'success' });
+    } catch {
+      toast(t('importError'), { tone: 'danger' });
+    }
+  };
+
+  const importCsvFile = async (file?: File | null) => {
+    if (!file) return;
+    try {
+      const rows = parseTickTickCsv(await file.text());
+      if (!rows.length) {
+        toast(t('importError'), { tone: 'danger' });
+        return;
+      }
+      const state = useStore.getState();
+      const byName = new Map(state.projects.filter((p) => !p.deletedAt).map((p) => [p.name.trim(), p.id]));
+      let added = 0;
+      for (const row of rows) {
+        let projectId = byName.get(row.list);
+        if (!projectId) {
+          projectId = state.addProject(row.list, PROJECT_COLORS[byName.size % PROJECT_COLORS.length], 'list');
+          byName.set(row.list, projectId);
+        }
+        state.addTask({
+          title: row.title,
+          projectId,
+          tags: row.tags,
+          notes: row.notes,
+          due: row.due,
+          time: row.time,
+          priority: row.priority,
+          completed: row.completed,
+          completedAt: row.completedAt,
+        });
+        added++;
+      }
+      toast(t('importCsvDone', { n: added }), { tone: 'success' });
     } catch {
       toast(t('importError'), { tone: 'danger' });
     }
@@ -377,6 +404,34 @@ export const SettingsDialog = ({
                     )}
                   </div>
                   <p className="set-hint">{t('digestHint')}</p>
+                </div>
+                <div className="field">
+                  <span className="field-label">{t('quietLabel')}</span>
+                  <div className="time-field">
+                    <input
+                      className="input"
+                      type="time"
+                      value={settings.quietFrom ?? ''}
+                      onChange={(e) => updateSettings({ quietFrom: e.target.value || null })}
+                    />
+                    <span className="quiet-sep">→</span>
+                    <input
+                      className="input"
+                      type="time"
+                      value={settings.quietTo ?? ''}
+                      onChange={(e) => updateSettings({ quietTo: e.target.value || null })}
+                    />
+                    {(settings.quietFrom || settings.quietTo) && (
+                      <button
+                        className="btn btn-ghost sm"
+                        type="button"
+                        onClick={() => updateSettings({ quietFrom: null, quietTo: null })}
+                      >
+                        {t('clear')}
+                      </button>
+                    )}
+                  </div>
+                  <p className="set-hint">{t('quietHint')}</p>
                 </div>
                 <div className="set-actions">
                   <button className="btn btn-ghost sm" type="button" disabled={busy} onClick={testPush}>
@@ -555,6 +610,9 @@ export const SettingsDialog = ({
               <button className="btn btn-ghost sm" type="button" onClick={() => fileRef.current?.click()}>
                 <Upload size={14} /> {t('importData')}
               </button>
+              <button className="btn btn-ghost sm" type="button" onClick={() => csvRef.current?.click()}>
+                <FileSpreadsheet size={14} /> {t('importCsv')}
+              </button>
               <button className="btn btn-ghost sm danger" type="button" onClick={() => setConfirmReset(true)}>
                 <HardDriveDownload size={14} /> {t('resetData')}
               </button>
@@ -566,6 +624,16 @@ export const SettingsDialog = ({
               hidden
               onChange={(e) => {
                 importFile(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
+            <input
+              ref={csvRef}
+              type="file"
+              accept=".csv,text/csv"
+              hidden
+              onChange={(e) => {
+                void importCsvFile(e.target.files?.[0]);
                 e.target.value = '';
               }}
             />

@@ -14,7 +14,32 @@ export interface PushItem {
   title: string;
   body: string;
   url: string;
+  kind?: 'task' | 'habit' | 'digest';
+  ref?: string;
 }
+
+export interface PushOptions {
+  lang: 'ar' | 'en';
+  now?: number;
+  habits?: Habit[];
+  digestTime?: string | null;
+  /** HH:MM window in which notifications are held back */
+  quiet?: { from: string; to: string } | null;
+}
+
+const toMinutes = (hhmm: string) => {
+  const [h, m] = hhmm.split(':').map(Number);
+  return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
+};
+
+export const inQuietHours = (at: number, quiet: { from: string; to: string }) => {
+  const from = toMinutes(quiet.from);
+  const to = toMinutes(quiet.to);
+  if (from === to) return false;
+  const date = new Date(at);
+  const minute = date.getHours() * 60 + date.getMinutes();
+  return from < to ? minute >= from && minute < to : minute >= from || minute < to;
+};
 
 export const pushSupported = () =>
   typeof window !== 'undefined' &&
@@ -94,14 +119,8 @@ export const sendTestPush = async (deviceId: string, title: string, body: string
 };
 
 /** Turns tasks + their reminders into the notification list the Worker polls. */
-export const buildPushItems = (
-  tasks: Task[],
-  projects: Project[],
-  lang: 'ar' | 'en',
-  now = Date.now(),
-  habits: Habit[] = [],
-  digestTime: string | null = null,
-): PushItem[] => {
+export const buildPushItems = (tasks: Task[], projects: Project[], options: PushOptions): PushItem[] => {
+  const { lang, now = Date.now(), habits = [], digestTime = null, quiet = null } = options;
   const today = todayKey();
   const horizon = now + HORIZON_DAYS * 86_400_000;
   const projectName = (id: string | null) => projects.find((p) => p.id === id && !p.deletedAt)?.name ?? '';
@@ -126,6 +145,8 @@ export const buildPushItems = (
         title: task.title,
         body,
         url: `/?task=${task.id}`,
+        kind: 'task',
+        ref: task.id,
       });
     }
   }
@@ -140,7 +161,15 @@ export const buildPushItems = (
       ).padStart(2, '0')}`;
       const at = new Date(`${key}T${habit.reminderTime}`).getTime();
       if (!habit.log[key] && at > now + 15_000 && at <= horizon) {
-        items.push({ id: `${habit.id}:habit:${key}`, at, title: habit.name, body, url: `/?habit=${habit.id}` });
+        items.push({
+          id: `${habit.id}:habit:${key}`,
+          at,
+          title: habit.name,
+          body,
+          url: `/?habit=${habit.id}`,
+          kind: 'habit',
+          ref: habit.id,
+        });
       }
       start.setDate(start.getDate() + 1);
     }
@@ -156,7 +185,7 @@ export const buildPushItems = (
       if (at > now + 15_000 && at <= horizon) {
         const due = tasks.filter((task) => !task.deletedAt && !task.completed && task.due === key);
         if (due.length) {
-          const urgent = due.filter((task) => task.priority >= 4).length;
+          const urgent = due.filter((task) => task.priority >= 3).length;
           const body =
             lang === 'ar'
               ? `${due.length} ${due.length === 1 ? 'مهمة' : 'مهام'} النهاردة${urgent ? ` · ${urgent} عاجلة` : ''}`
@@ -167,6 +196,7 @@ export const buildPushItems = (
             title: lang === 'ar' ? 'مهام النهاردة' : "Today's tasks",
             body,
             url: '/?view=today',
+            kind: 'digest',
           });
         }
       }
@@ -174,5 +204,6 @@ export const buildPushItems = (
     }
   }
 
-  return items.sort((a, b) => a.at - b.at).slice(0, MAX_ITEMS);
+  const audible = quiet ? items.filter((item) => item.id.includes(':sn') || !inQuietHours(item.at, quiet)) : items;
+  return audible.sort((a, b) => a.at - b.at).slice(0, MAX_ITEMS);
 };

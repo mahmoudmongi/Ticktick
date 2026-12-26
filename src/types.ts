@@ -122,6 +122,9 @@ export interface Settings {
   pushEnabled?: boolean;
   /** HH:MM morning digest of the day's tasks; empty means off */
   digestTime?: string | null;
+  /** HH:MM window where pushes are suppressed; both empty means off */
+  quietFrom?: string | null;
+  quietTo?: string | null;
 }
 
 export interface FilterCond {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPushItems } from './push.ts';
+import { buildPushItems, inQuietHours } from './push.ts';
 import { addDays, todayKey } from './date.ts';
 
 const project = (id: string, name: string) => ({ id, name, color: '#000', createdAt: 0, updatedAt: 0, deletedAt: null });
@@ -27,8 +27,7 @@ test('each reminder becomes one notification titled with the task name', () => {
   const items = buildPushItems(
     [task('تقرير المبيعات', { due: '2026-12-26', time: '10:00', reminders: [30, 0] })],
     [project('p1', 'العمل')] as never,
-    'ar',
-    now,
+    { lang: 'ar', now },
   );
   assert.equal(items.length, 2);
   assert.deepEqual(items.map((item) => item.title), ['تقرير المبيعات', 'تقرير المبيعات']);
@@ -48,8 +47,7 @@ test('past, completed and far-future reminders are dropped', () => {
       task('soon', { due: '2026-12-26', time: '12:00' }),
     ],
     [] as never,
-    'ar',
-    now,
+    { lang: 'ar', now },
   );
   assert.deepEqual(items.map((item) => item.title), ['soon']);
   assert.equal(items[0].url, '/?task=soon');
@@ -70,7 +68,7 @@ test('a habit with a reminder time yields one nudge per day, skipping logged day
     updatedAt: 0,
     deletedAt: null,
   };
-  const items = buildPushItems([], [], 'ar', now, [habit] as never);
+  const items = buildPushItems([], [], { lang: 'ar', now, habits: [habit] as never });
   assert.equal(items.length, 9);
   assert.equal(items[0].title, 'قراءة');
   assert.equal(items[0].body, 'وقت عادتك — سجّلها دلوقتي');
@@ -85,15 +83,12 @@ test('the morning digest counts the day it belongs to', () => {
   const now = new Date(`${today}T00:00:00`).getTime();
   const items = buildPushItems(
     [
-      task('a', { due: tomorrow, priority: 5 }),
+      task('a', { due: tomorrow, priority: 3 }),
       task('b', { due: tomorrow }),
       task('c', { due: tomorrow, completed: true }),
     ],
     [] as never,
-    'ar',
-    now,
-    [],
-    '07:30',
+    { lang: 'ar', now, digestTime: '07:30' },
   );
   const digest = items.filter((item) => item.id.startsWith('digest:'));
   assert.equal(digest.length, 1);
@@ -101,4 +96,25 @@ test('the morning digest counts the day it belongs to', () => {
   assert.equal(digest[0].body, '2 مهام النهاردة · 1 عاجلة');
   assert.equal(digest[0].url, '/?view=today');
   assert.equal(digest[0].id, `digest:${tomorrow}`);
+});
+
+test('quiet hours hold back reminders except ones the user snoozed', () => {
+  const now = new Date('2026-12-26T08:00:00').getTime();
+  const items = buildPushItems(
+    [
+      task('night', { due: '2026-12-26', time: '23:30' }),
+      task('noon', { due: '2026-12-26', time: '12:00' }),
+    ],
+    [] as never,
+    { lang: 'ar', now, quiet: { from: '22:00', to: '07:00' } },
+  );
+  assert.deepEqual(items.map((item) => item.title), ['noon']);
+
+  const at = (hhmm: string) => new Date(`2026-12-26T${hhmm}:00`).getTime();
+  const quiet = { from: '22:00', to: '07:00' };
+  assert.equal(inQuietHours(at('23:30'), quiet), true);
+  assert.equal(inQuietHours(at('03:00'), quiet), true);
+  assert.equal(inQuietHours(at('07:00'), quiet), false);
+  assert.equal(inQuietHours(at('12:00'), quiet), false);
+  assert.equal(inQuietHours(at('23:30'), { from: '09:00', to: '09:00' }), false);
 });

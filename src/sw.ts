@@ -8,12 +8,35 @@ import { ExpirationPlugin } from 'workbox-expiration';
 
 declare const self: ServiceWorkerGlobalScope;
 
+interface PushItem {
+  id: string;
+  at: number;
+  title: string;
+  body: string;
+  url: string;
+}
+
 interface PushPayload {
   title?: string;
   body?: string;
   url?: string;
   tag?: string;
+  kind?: 'task' | 'habit' | 'digest';
+  ref?: string;
+  item?: PushItem;
 }
+
+const SNOOZE_MINUTES = 30;
+
+const snooze = async (item: PushItem) => {
+  const subscription = await self.registration.pushManager.getSubscription();
+  if (!subscription) return;
+  await fetch('/api/push/snooze', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ endpoint: subscription.endpoint, item, minutes: SNOOZE_MINUTES }),
+  });
+};
 
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
@@ -45,6 +68,9 @@ self.addEventListener('push', (event) => {
     payload = { body: event.data?.text() ?? '' };
   }
   const title = payload.title?.trim() || 'مهام';
+  const actions: { action: string; title: string }[] = [];
+  if (payload.kind === 'task') actions.push({ action: 'complete', title: 'تم' });
+  actions.push({ action: 'snooze', title: `بعد ${SNOOZE_MINUTES} د` });
   event.waitUntil(
     self.registration.showNotification(title, {
       body: payload.body ?? '',
@@ -53,14 +79,26 @@ self.addEventListener('push', (event) => {
       badge: 'icons/icon-192.png',
       dir: 'rtl',
       lang: 'ar',
-      data: { url: payload.url ?? '/' },
+      actions,
+      data: {
+        url: payload.url ?? '/',
+        item: payload.item,
+        taskId: payload.kind === 'task' ? payload.ref : undefined,
+      },
     } as NotificationOptions),
   );
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const target = (event.notification.data as { url?: string } | null)?.url ?? '/';
+  const data = (event.notification.data ?? {}) as { url?: string; item?: PushItem; taskId?: string };
+
+  if (event.action === 'snooze' && data.item) {
+    event.waitUntil(snooze(data.item));
+    return;
+  }
+
+  const target = event.action === 'complete' && data.taskId ? `/?complete=${data.taskId}` : data.url ?? '/';
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
       for (const client of clients) {

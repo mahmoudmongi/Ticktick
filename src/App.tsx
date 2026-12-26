@@ -46,6 +46,17 @@ export default function App() {
   useReminders();
 
   useEffect(() => {
+    const today = todayKey();
+    const open = tasks.filter((task) => !task.deletedAt && !task.completed && task.due && task.due <= today).length;
+    const badge = navigator as Navigator & {
+      setAppBadge?: (value?: number) => Promise<void>;
+      clearAppBadge?: () => Promise<void>;
+    };
+    if (open > 0) void badge.setAppBadge?.(open);
+    else void badge.clearAppBadge?.();
+  }, [tasks]);
+
+  useEffect(() => {
     document.documentElement.lang = settings.lang;
     document.documentElement.dir = settings.lang === 'ar' ? 'rtl' : 'ltr';
     document.documentElement.dataset.theme = settings.theme;
@@ -71,6 +82,16 @@ export default function App() {
     if (v === 'project' && params.get('project')) setView({ type: 'project', id: params.get('project')! });
     if (v === 'tag' && params.get('tag')) setView({ type: 'tag', id: params.get('tag')! });
     if (params.has('habit')) setView({ type: 'smart', id: 'habits' as never });
+    const doneParam = params.get('complete');
+    if (doneParam) {
+      const state = useStore.getState();
+      if (state.tasks.some((task) => task.id === doneParam && !task.completed)) {
+        state.toggleTask(doneParam);
+        state.toast(state.settings.lang === 'ar' ? 'اتعلمت كـ تم من الإشعار' : 'Completed from the notification', {
+          tone: 'success',
+        });
+      }
+    }
     if (params.has('settings')) {
       setSettingsFocus(params.get('settings') || null);
       setSettingsOpen(true);
@@ -84,18 +105,28 @@ export default function App() {
       const state = useStore.getState();
       void syncPushSchedule(
         state.deviceId,
-        buildPushItems(
-          state.tasks,
-          state.projects,
-          state.settings.lang,
-          Date.now(),
-          state.habits,
-          state.settings.digestTime ?? null,
-        ),
+        buildPushItems(state.tasks, state.projects, {
+          lang: state.settings.lang,
+          habits: state.habits,
+          digestTime: state.settings.digestTime ?? null,
+          quiet:
+            state.settings.quietFrom && state.settings.quietTo
+              ? { from: state.settings.quietFrom, to: state.settings.quietTo }
+              : null,
+        }),
       );
     }, 4000);
     return () => window.clearTimeout(timer);
-  }, [tasks, projects, habits, settings.pushEnabled, settings.lang, settings.digestTime]);
+  }, [
+    tasks,
+    projects,
+    habits,
+    settings.pushEnabled,
+    settings.lang,
+    settings.digestTime,
+    settings.quietFrom,
+    settings.quietTo,
+  ]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

@@ -131,3 +131,50 @@ test('a due reminder is delivered as a Web Push notification titled with the tas
   }
   assert.equal(captured.length, 1);
 });
+
+test('a snoozed notification is re-queued for later on the same device', async () => {
+  const store = new Map<string, string>();
+  const env = {
+    PUSH: {
+      get: async (key: string) => store.get(key) ?? null,
+      put: async (key: string, value: string) => void store.set(key, value),
+      delete: async (key: string) => void store.delete(key),
+      list: async ({ prefix }: { prefix?: string } = {}) => ({
+        keys: [...store.keys()].filter((name) => !prefix || name.startsWith(prefix)).map((name) => ({ name })),
+      }),
+    },
+    ASSETS: { fetch: async () => new Response('asset') },
+  } as never;
+
+  const call = (path: string, body: unknown) =>
+    worker.fetch(
+      new Request(`https://app.test/api/push/${path}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+      env,
+    );
+
+  await call('subscribe', {
+    deviceId: 'dev-9',
+    subscription: { endpoint: 'https://push.test/xyz', keys: { p256dh: 'a', auth: 'b' } },
+  });
+  await call('schedule', {
+    deviceId: 'dev-9',
+    items: [{ id: 'task-9:0', at: Date.now() + 3_600_000, title: 'تقرير', body: '', url: '/?task=task-9' }],
+  });
+
+  const item = { id: 'task-9:0', at: Date.now() - 1000, title: 'تقرير', body: '', url: '/?task=task-9' };
+  const response = await call('snooze', { endpoint: 'https://push.test/xyz', item, minutes: 30 });
+  assert.equal(response.status, 200);
+
+  const record = JSON.parse(store.get('sub:dev-9')!);
+  const snoozed = record.items.find((entry: { id: string }) => entry.id.startsWith('task-9:0:sn'));
+  assert.ok(snoozed, 'snoozed copy stored');
+  const delay = snoozed.at - Date.now();
+  assert.ok(delay > 29 * 60_000 && delay <= 30 * 60_000, `snooze delay was ${delay}`);
+
+  const unknown = await call('snooze', { endpoint: 'https://push.test/nope', item, minutes: 30 });
+  assert.equal(unknown.status, 404);
+});
