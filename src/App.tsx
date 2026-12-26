@@ -20,6 +20,8 @@ import { StatsView } from './components/StatsView';
 import { TimelineView } from './components/TimelineView';
 import { CountdownView } from './components/CountdownView';
 import { NotesView } from './components/NotesView';
+import { SharedView } from './components/SharedView';
+import { readShareToken } from './lib/share';
 import { QuickAdd } from './components/QuickAdd';
 import { TaskEditor } from './components/TaskEditor';
 import { SearchPalette } from './components/SearchPalette';
@@ -44,6 +46,7 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsFocus, setSettingsFocus] = useState<string | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [shareToken, setShareToken] = useState(() => readShareToken());
 
   useReminders();
 
@@ -258,6 +261,18 @@ export default function App() {
     view.type === 'filter' ||
     (view.type === 'smart' && ['inbox', 'today', 'next7', 'all', 'completed', 'trash'].includes(view.id));
   const showQuickAdd = view.type !== 'smart' || !['calendar', 'board', 'matrix', 'focus', 'habits', 'stats', 'timeline', 'countdown', 'notes', 'trash', 'completed'].includes(view.id);
+
+  if (shareToken) {
+    return (
+      <SharedView
+        token={shareToken}
+        onClose={() => {
+          window.history.replaceState(null, '', window.location.pathname);
+          setShareToken('');
+        }}
+      />
+    );
+  }
 
   return (
     <div className={cn('app', selectedId && 'has-detail', navOpen && 'nav-open')}>

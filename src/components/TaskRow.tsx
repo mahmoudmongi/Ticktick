@@ -9,6 +9,7 @@ import {
   Clock,
   Link2,
   ListChecks,
+  MessageSquare,
   Repeat,
   RotateCcw,
   Trash2,
@@ -173,6 +174,11 @@ export const TaskRow = ({
           {(task.links?.length ?? 0) > 0 && (
             <span className="chip subtle">
               <Link2 size={11} /> {task.links!.length}
+            </span>
+          )}
+          {(task.comments?.length ?? 0) > 0 && (
+            <span className="chip subtle">
+              <MessageSquare size={11} /> {task.comments!.length}
             </span>
           )}
           {task.tags.map((tag) => (

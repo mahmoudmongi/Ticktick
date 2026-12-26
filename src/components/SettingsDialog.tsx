@@ -1,5 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bell, CloudDownload, CloudUpload, Copy, Download, ExternalLink, FileSpreadsheet, HardDriveDownload, Keyboard, LogOut, RefreshCw, Upload } from 'lucide-react';
+import {
+  Bell,
+  CloudDownload,
+  CloudUpload,
+  Copy,
+  Download,
+  ExternalLink,
+  FileSpreadsheet,
+  HardDriveDownload,
+  Keyboard,
+  LogOut,
+  RefreshCw,
+  Share2,
+  Upload,
+} from 'lucide-react';
 import { useStore, useT } from '../store';
 import { parseTickTickCsv } from '../lib/importCsv';
 import { buildPushItems, disablePush, enablePush, pushPermission, pushSupported, sendTestPush, syncPushSchedule } from '../lib/push';
@@ -13,6 +27,7 @@ import { ConfirmDialog, Modal, Segmented } from './ui';
 import { todayKey } from '../lib/date';
 import { useInstall } from '../hooks/useInstall';
 import { promptInstall } from '../lib/pwa';
+import { buildSharePayload, encodeShare, shareUrl } from '../lib/share';
 
 export const SettingsDialog = ({
   open,
@@ -45,6 +60,7 @@ export const SettingsDialog = ({
 
   const [clientId, setClientId] = useState(storedClientId);
   const [busy, setBusy] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [backups, setBackups] = useState<DriveFile[]>([]);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -206,6 +222,21 @@ export const SettingsDialog = ({
       toast(t('importedToast'), { tone: 'success' });
     } catch {
       toast(t('importError'), { tone: 'danger' });
+    }
+  };
+
+  const shareList = async () => {
+    setSharing(true);
+    try {
+      const state = useStore.getState();
+      const token = await encodeShare(buildSharePayload(snapshot(), state.settings.lang === 'ar' ? 'قائمة مهام' : 'My tasks'));
+      const url = shareUrl(token);
+      await navigator.clipboard.writeText(url);
+      toast(t('shareCopied'), { tone: 'success' });
+    } catch {
+      toast(t('shareFailed'), { tone: 'danger' });
+    } finally {
+      setSharing(false);
     }
   };
 
@@ -612,6 +643,9 @@ export const SettingsDialog = ({
               </button>
               <button className="btn btn-ghost sm" type="button" onClick={() => csvRef.current?.click()}>
                 <FileSpreadsheet size={14} /> {t('importCsv')}
+              </button>
+              <button className="btn btn-ghost sm" type="button" disabled={sharing} onClick={shareList}>
+                {sharing ? <RefreshCw size={14} className="spin" /> : <Share2 size={14} />} {t('shareCopyLink')}
               </button>
               <button className="btn btn-ghost sm danger" type="button" onClick={() => setConfirmReset(true)}>
                 <HardDriveDownload size={14} /> {t('resetData')}

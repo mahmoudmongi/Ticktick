@@ -16,12 +16,15 @@ import {
   ExternalLink,
   Link2,
   FilePlus2,
+  MessageSquare,
+  Send,
 } from 'lucide-react';
 import { INBOX, useStore, useT } from '../store';
 import type { Priority, Recurrence, RepeatUnit } from '../types';
 import { live } from '../lib/select';
 import { cn, PRIORITY_META, uid } from '../lib/utils';
 import { allDayNames, fmtDateLong, fromKey, todayKey } from '../lib/date';
+import { commentStamp } from '../lib/relative';
 import { REMINDER_CHOICES, reminderLabel as labelFor, taskReminders } from '../lib/reminders';
 import { withScheme } from '../lib/links';
 
@@ -38,12 +41,15 @@ export const TaskEditor = () => {
   const deleteTask = useStore((s) => s.deleteTask);
   const duplicateTask = useStore((s) => s.duplicateTask);
   const addTemplate = useStore((s) => s.addTemplate);
+  const addComment = useStore((s) => s.addComment);
+  const deleteComment = useStore((s) => s.deleteComment);
   const restoreTask = useStore((s) => s.restoreTask);
   const selectTask = useStore((s) => s.selectTask);
   const toast = useStore((s) => s.toast);
 
   const [tagInput, setTagInput] = useState('');
   const [subInput, setSubInput] = useState('');
+  const [commentInput, setCommentInput] = useState('');
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const aliveProjects = useMemo(() => live(projects).sort((a, b) => a.order - b.order), [projects]);
 
@@ -468,6 +474,58 @@ export const TaskEditor = () => {
           >
             <Plus size={13} /> {t('addLink')}
           </button>
+        </div>
+
+        <div className="block">
+          <div className="block-head">
+            <MessageSquare size={14} />
+            <span>{t('commentsLabel')}</span>
+            {(task.comments ?? []).length > 0 && <em className="block-count">{(task.comments ?? []).length}</em>}
+          </div>
+          <ul className="comment-list">
+            {(task.comments ?? []).map((comment) => (
+              <li key={comment.id}>
+                <div className="comment-head">
+                  <span className="comment-dot" />
+                  <time>{commentStamp(comment.createdAt, lang)}</time>
+                  <button
+                    className="icon-btn sm danger"
+                    type="button"
+                    aria-label={t('delete')}
+                    onClick={() => deleteComment(task.id, comment.id)}
+                  >
+                    <X size={11} />
+                  </button>
+                </div>
+                <p>{comment.body}</p>
+              </li>
+            ))}
+          </ul>
+          <div className="comment-add">
+            <input
+              className="input"
+              value={commentInput}
+              placeholder={t('commentPlaceholder')}
+              onChange={(e) => setCommentInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  addComment(task.id, commentInput);
+                  setCommentInput('');
+                }
+              }}
+            />
+            <button
+              className="btn btn-ghost sm"
+              type="button"
+              disabled={!commentInput.trim()}
+              onClick={() => {
+                addComment(task.id, commentInput);
+                setCommentInput('');
+              }}
+            >
+              <Send size={12} /> {t('commentAdd')}
+            </button>
+          </div>
         </div>
 
         <div className="block">

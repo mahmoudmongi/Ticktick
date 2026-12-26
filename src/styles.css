@@ -1627,3 +1627,41 @@ input, select, textarea { font: inherit; color: inherit; }
 .note-preview pre { background: var(--card-2, var(--accent-soft)); padding: 10px 12px; border-radius: 10px; overflow-x: auto; direction: ltr; }
 .note-preview a { color: var(--accent); }
 .note-preview hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
+
+/* ---------- comments ---------- */
+.comment-list { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.comment-list li { background: var(--card-2, var(--accent-soft)); border-radius: 10px; padding: 7px 10px; }
+.comment-head { display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: var(--muted); }
+.comment-head time { margin-inline-end: auto; }
+.comment-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.comment-list p { margin: 3px 0 0; font-size: 12.5px; line-height: 1.6; white-space: pre-wrap; }
+.comment-add { display: flex; gap: 6px; align-items: center; }
+.comment-add .input { flex: 1; }
+
+/* ---------- shared list ---------- */
+.shared-view {
+  min-height: 100dvh; display: flex; align-items: flex-start; justify-content: center;
+  padding: clamp(12px, 4vh, 48px) 14px; background: var(--bg);
+}
+.shared-card {
+  width: min(720px, 100%); background: var(--card); border: 1px solid var(--line);
+  border-radius: 20px; padding: 18px clamp(14px, 3vw, 26px) 16px;
+  box-shadow: 0 18px 60px -30px rgb(0 0 0 / 0.35);
+}
+.shared-card header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.shared-card h1 { font-size: 20px; margin: 6px 0 2px; letter-spacing: -0.01em; }
+.shared-card header p { margin: 0; font-size: 11.5px; color: var(--muted); }
+.shared-badge {
+  display: inline-flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 600;
+  background: var(--accent-soft); color: var(--accent); border-radius: 99px; padding: 3px 9px;
+}
+.shared-body { margin: 16px 0 14px; display: flex; flex-direction: column; gap: 16px; }
+.shared-body h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 7px; }
+.shared-body ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.shared-body li { display: flex; gap: 9px; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+.shared-body li:last-child { border-bottom: 0; }
+.shared-dot { flex: 0 0 7px; height: 7px; margin-top: 6px; border-radius: 50%; }
+.shared-body strong { font-size: 13px; font-weight: 600; }
+.shared-body li p { margin: 2px 0 0; font-size: 11.5px; color: var(--muted); line-height: 1.55; }
+.shared-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; font-size: 10.5px; color: var(--muted); }
+.shared-card footer { display: flex; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 14px; }
