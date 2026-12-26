@@ -147,6 +147,8 @@ export interface Settings {
   quietTo?: string | null;
   /** external read-only calendars (public .ics URLs) */
   feeds?: CalendarFeed[];
+  /** the welcome screen was answered once */
+  onboarded?: boolean;
 }
 
 export interface CalendarFeed {

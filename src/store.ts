@@ -7,9 +7,11 @@ import type {
 import { addDays, todayKey } from './lib/date';
 import { tr, type Key } from './i18n';
 import { mergeSnapshot } from './lib/merge';
-import { uid } from './lib/utils';
+import { parseTickTickCsv } from './lib/importCsv';
+import { PROJECT_COLORS, uid } from './lib/utils';
 import { attachmentError, deleteAttachmentFile, saveAttachment, type AttachmentErrorKey } from './lib/attachments';
 import { forgetAttachment } from './lib/attachmentSync';
+import { activeClientId, buildClientId } from './lib/config';
 
 export { INBOX } from './lib/constants';
 export { nextOccurrence } from './lib/recurrence';
@@ -163,6 +165,8 @@ interface State {
   toasts: Toast[];
   deviceId: string;
   googleClientId: string;
+  /** OAuth client shipped with the deployment; visitors never configure it */
+  builtinClientId: string;
   googleEmail: string | null;
   autoSync: boolean;
   lastBackupAt: number | null;
@@ -237,6 +241,9 @@ interface State {
   dismissToast: (id: string) => void;
 
   setSyncMeta: (patch: Partial<Pick<State, 'googleClientId' | 'googleEmail' | 'autoSync' | 'lastBackupAt' | 'syncState' | 'syncError'>>) => void;
+  setBuiltinClientId: (id: string) => void;
+  /** imports a TickTick CSV export; returns how many tasks landed */
+  importTickTickCsv: (text: string) => number;
   applySnapshot: (snap: Snapshot) => void;
   snapshot: () => Snapshot;
   resetAll: () => void;
@@ -327,7 +334,8 @@ const initial = () => ({
   selectedTaskId: null,
   toasts: [],
   deviceId: uid(),
-  googleClientId: (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) ?? '',
+  googleClientId: '',
+  builtinClientId: buildClientId(),
   googleEmail: null,
   autoSync: true,
   lastBackupAt: null,
@@ -363,7 +371,12 @@ export const useStore = create<State>()(
           recurrence: input.recurrence ?? 'none',
           repeatEvery: input.repeatEvery ?? 1,
           repeatUnit: input.repeatUnit ?? 'day',
+          repeatOn: input.repeatOn,
+          repeatDay: input.repeatDay,
+          repeatFromCompletion: input.repeatFromCompletion,
           reminder: input.reminder ?? null,
+          reminders: input.reminders,
+          reminderRepeat: input.reminderRepeat,
           estimate: input.estimate ?? 0,
           duration: input.duration,
         };
@@ -447,7 +460,7 @@ export const useStore = create<State>()(
       destroyTask: (id) => {
         const task = get().tasks.find((t) => t.id === id);
         task?.attachments?.forEach((file) => {
-          void forgetAttachment(file.driveId, get().googleClientId);
+          void forgetAttachment(file.driveId, activeClientId(get()));
           void deleteAttachmentFile(file.id);
         });
         set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id), selectedTaskId: s.selectedTaskId === id ? null : s.selectedTaskId }));
@@ -546,7 +559,7 @@ export const useStore = create<State>()(
         for (const task of get().tasks) {
           if (!task.deletedAt) continue;
           task.attachments?.forEach((file) => {
-            void forgetAttachment(file.driveId, get().googleClientId);
+            void forgetAttachment(file.driveId, activeClientId(get()));
             void deleteAttachmentFile(file.id);
           });
         }
@@ -788,7 +801,7 @@ export const useStore = create<State>()(
 
       detachFile: (taskId, attachmentId) => {
         const file = get().tasks.find((task) => task.id === taskId)?.attachments?.find((a) => a.id === attachmentId);
-        void forgetAttachment(file?.driveId, get().googleClientId);
+        void forgetAttachment(file?.driveId, activeClientId(get()));
         void deleteAttachmentFile(attachmentId);
         set((s) => ({
           tasks: s.tasks.map((task) =>
@@ -896,6 +909,40 @@ export const useStore = create<State>()(
       dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
 
       setSyncMeta: (patch) => set(patch),
+      setBuiltinClientId: (id) => set({ builtinClientId: id }),
+
+      importTickTickCsv: (text) => {
+        const rows = parseTickTickCsv(text);
+        if (!rows.length) return 0;
+        const state = get();
+        const byName = new Map(state.projects.filter((p) => !p.deletedAt).map((p) => [p.name.trim(), p.id]));
+        for (const row of rows) {
+          let projectId = byName.get(row.list);
+          if (!projectId) {
+            projectId = get().addProject(row.list, PROJECT_COLORS[byName.size % PROJECT_COLORS.length], 'list');
+            byName.set(row.list, projectId);
+          }
+          get().addTask({
+            title: row.title,
+            projectId,
+            tags: row.tags,
+            notes: row.notes,
+            due: row.due,
+            time: row.time,
+            priority: row.priority,
+            completed: row.completed,
+            completedAt: row.completedAt,
+            subtasks: row.subtasks?.map((item) => ({ id: uid(), ...item })),
+            recurrence: row.recurrence,
+            repeatEvery: row.repeatEvery,
+            repeatUnit: row.repeatUnit,
+            repeatOn: row.repeatOn,
+            repeatDay: row.repeatDay,
+            reminders: row.reminders,
+          });
+        }
+        return rows.length;
+      },
 
       applySnapshot: (snap) =>
         set((s) => mergeSnapshot(s, snap)),

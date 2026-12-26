@@ -3,6 +3,7 @@ import { ensureToken } from './google';
 import { STORE_KEY, useStore } from '../store';
 import { attachmentsPendingUpload, readAttachment, setAttachmentRemoteLoader } from './attachments';
 import { downloadAttachmentBytes, pruneOrphanFiles, uploadAttachment } from './attachmentSync';
+import { activeClientId } from './config';
 
 let busy = false;
 let suspendUntil = 0;
@@ -41,7 +42,7 @@ const pruneAttachmentsOnceADay = async (token: string) => {
 };
 
 setAttachmentRemoteLoader(async (meta) => {
-  const clientId = useStore.getState().googleClientId;
+  const clientId = activeClientId(useStore.getState());
   if (!clientId || !meta.driveId) return null;
   const token = await ensureToken(clientId);
   return downloadAttachmentBytes(meta, token.accessToken);
@@ -54,7 +55,8 @@ const stats = () => {
 
 export const syncNow = async (): Promise<void> => {
   const state = useStore.getState();
-  if (!state.googleClientId) throw new Error('no-client-id');
+  const clientId = activeClientId(state);
+  if (!clientId) throw new Error('no-client-id');
   if (!navigator.onLine) {
     state.setSyncMeta({ syncState: 'error', syncError: 'offline' });
     throw new Error('offline');
@@ -63,7 +65,7 @@ export const syncNow = async (): Promise<void> => {
   busy = true;
   state.setSyncMeta({ syncState: 'syncing', syncError: null });
   try {
-    const token = await ensureToken(state.googleClientId);
+    const token = await ensureToken(clientId);
     const remote = await readMain(token.accessToken);
     if (remote) {
       suspendUntil = Date.now() + 2000;
@@ -98,7 +100,7 @@ export const syncNow = async (): Promise<void> => {
 
 export const scheduleSync = (delay = 6000) => {
   const state = useStore.getState();
-  if (!state.autoSync || !state.googleClientId) return;
+  if (!state.autoSync || !activeClientId(state)) return;
   if (Date.now() < suspendUntil) return;
   if (timer) window.clearTimeout(timer);
   timer = window.setTimeout(() => {
@@ -107,8 +109,9 @@ export const scheduleSync = (delay = 6000) => {
   }, delay);
 };
 
-export const connectGoogle = async (clientId: string) => {
-  useStore.getState().setSyncMeta({ googleClientId: clientId });
+export const connectGoogle = async (override?: string) => {
+  const clientId = override?.trim() || activeClientId(useStore.getState());
+  if (clientId) useStore.getState().setSyncMeta({ googleClientId: clientId });
   await syncNow();
 };
 
@@ -136,7 +139,7 @@ export const startSync = () => {
   });
   window.setInterval(() => scheduleSync(0), 120_000);
   const state = useStore.getState();
-  if (state.googleClientId && state.autoSync) {
+  if (activeClientId(state) && state.autoSync) {
     window.setTimeout(() => {
       if (!navigator.onLine) return;
       syncNow().catch(() => undefined);

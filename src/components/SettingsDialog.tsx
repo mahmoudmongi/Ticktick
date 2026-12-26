@@ -18,13 +18,12 @@ import {
   Upload,
 } from 'lucide-react';
 import { useStore, useT } from '../store';
-import { parseTickTickCsv } from '../lib/importCsv';
 import { buildPushItems, disablePush, enablePush, pushPermission, pushSupported, sendTestPush, syncPushSchedule } from '../lib/push';
 import { live } from '../lib/select';
 import { connectGoogle, syncNow } from '../lib/sync';
 import { ensureToken, forgetToken } from '../lib/google';
 import { listBackups, restoreBackup, type DriveFile } from '../lib/drive';
-import { downloadFile, PROJECT_COLORS } from '../lib/utils';
+import { downloadFile } from '../lib/utils';
 import { cn } from '../lib/utils';
 import { ConfirmDialog, Modal, Segmented } from './ui';
 import { todayKey } from '../lib/date';
@@ -54,6 +53,7 @@ export const SettingsDialog = ({
   const removeFeed = useStore((s) => s.removeFeed);
   const feeds = useStore((s) => s.settings.feeds ?? []);
   const storedClientId = useStore((s) => s.googleClientId);
+  const builtinClientId = useStore((s) => s.builtinClientId);
   const googleEmail = useStore((s) => s.googleEmail);
   const lastBackupAt = useStore((s) => s.lastBackupAt);
   const autoSync = useStore((s) => s.autoSync);
@@ -153,9 +153,9 @@ export const SettingsDialog = ({
   const fileRef = useRef<HTMLInputElement>(null);
   const csvRef = useRef<HTMLInputElement>(null);
 
-  const activeClientId = storedClientId || clientId.trim();
+  const clientIdNow = storedClientId || builtinClientId || clientId.trim();
 
-  const refreshBackups = async (id = activeClientId) => {
+  const refreshBackups = async (id = clientIdNow) => {
     if (!id) return;
     try {
       const token = await ensureToken(id);
@@ -170,17 +170,17 @@ export const SettingsDialog = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, googleEmail]);
 
-  const connect = async () => {
-    if (!clientId.trim()) return;
+  const connect = async (id = clientIdNow) => {
+    if (!id) return;
     setBusy(true);
     setError(null);
     try {
-      await connectGoogle(clientId.trim());
+      await connectGoogle(id);
       toast(t('syncedToast'), { tone: 'success' });
-      await refreshBackups(clientId.trim());
+      await refreshBackups(id);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'error';
-      setError(message === 'no-client-id' ? t('clientIdLabel') : message);
+      setError(message === 'no-client-id' ? t('googleNotConfigured') : message);
     } finally {
       setBusy(false);
     }
@@ -204,7 +204,7 @@ export const SettingsDialog = ({
     setBusy(true);
     setError(null);
     try {
-      const token = await ensureToken(activeClientId);
+      const token = await ensureToken(clientIdNow);
       const snap = await restoreBackup(token.accessToken, file.id);
       if (!snap) throw new Error(t('importError'));
       applySnapshot(snap);
@@ -253,34 +253,8 @@ export const SettingsDialog = ({
   const importCsvFile = async (file?: File | null) => {
     if (!file) return;
     try {
-      const rows = parseTickTickCsv(await file.text());
-      if (!rows.length) {
-        toast(t('importError'), { tone: 'danger' });
-        return;
-      }
-      const state = useStore.getState();
-      const byName = new Map(state.projects.filter((p) => !p.deletedAt).map((p) => [p.name.trim(), p.id]));
-      let added = 0;
-      for (const row of rows) {
-        let projectId = byName.get(row.list);
-        if (!projectId) {
-          projectId = state.addProject(row.list, PROJECT_COLORS[byName.size % PROJECT_COLORS.length], 'list');
-          byName.set(row.list, projectId);
-        }
-        state.addTask({
-          title: row.title,
-          projectId,
-          tags: row.tags,
-          notes: row.notes,
-          due: row.due,
-          time: row.time,
-          priority: row.priority,
-          completed: row.completed,
-          completedAt: row.completedAt,
-        });
-        added++;
-      }
-      toast(t('importCsvDone', { n: added }), { tone: 'success' });
+      const added = useStore.getState().importTickTickCsv(await file.text());
+      toast(added ? t('importCsvDone', { n: added }) : t('importError'), { tone: added ? 'success' : 'danger' });
     } catch {
       toast(t('importError'), { tone: 'danger' });
     }
@@ -571,6 +545,20 @@ export const SettingsDialog = ({
               </>
             ) : (
               <>
+                {clientIdNow ? (
+                  <>
+                    <button className="btn btn-primary" onClick={() => connect(clientIdNow)} disabled={busy} type="button">
+                      {busy ? <RefreshCw size={15} className="spin" /> : <CloudUpload size={15} />}
+                      {t('googleConnectOneTap')}
+                    </button>
+                    <p className="set-hint">{t('googleOneTapHint')}</p>
+                    <p className="set-hint">{t('filesSyncHint')}</p>
+                  </>
+                ) : (
+                  <p className="set-hint">{t('googleNotConfigured')}</p>
+                )}
+                <details className="set-advanced" open={!clientIdNow}>
+                  <summary>{t('advancedSetup')}</summary>
                 <label className="field">
                   <span className="field-label">{t('clientIdLabel')}</span>
                   <input
@@ -621,10 +609,11 @@ export const SettingsDialog = ({
                     <ExternalLink size={14} /> {t('enableDriveApi')}
                   </a>
                 </div>
-                <button className="btn btn-primary" onClick={connect} disabled={busy || !clientId.trim()} type="button">
+                <button className="btn btn-ghost" onClick={() => connect(clientId.trim())} disabled={busy || !clientId.trim()} type="button">
                   {busy ? <RefreshCw size={15} className="spin" /> : <CloudUpload size={15} />}
                   {t('googleConnect')}
                 </button>
+                </details>
               </>
             )}
 

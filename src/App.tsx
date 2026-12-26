@@ -4,6 +4,7 @@ import { addDays, fmtDate, todayKey } from './lib/date';
 import { live } from './lib/select';
 import { isTyping } from './lib/utils';
 import { startSync } from './lib/sync';
+import { loadPublicConfig } from './lib/config';
 import { buildPushItems, syncPushSchedule } from './lib/push';
 import { useReminders } from './hooks/useReminders';
 import { filterSummary, liveFilters } from './lib/filters';
@@ -28,6 +29,7 @@ import { QuickAdd } from './components/QuickAdd';
 import { TaskEditor } from './components/TaskEditor';
 import { SearchPalette } from './components/SearchPalette';
 import { SettingsDialog } from './components/SettingsDialog';
+import { WelcomeDialog } from './components/WelcomeDialog';
 import { ShortcutsDialog } from './components/ShortcutsDialog';
 import { Toasts } from './components/Toasts';
 import { cn } from './lib/utils';
@@ -74,6 +76,9 @@ export default function App() {
   }, [settings.lang, settings.theme, settings.accent]);
 
   useEffect(() => {
+    void loadPublicConfig().then((config) => {
+      if (config?.googleClientId) useStore.getState().setBuiltinClientId(config.googleClientId);
+    });
     startSync();
     const params = new URLSearchParams(window.location.search);
     const lang = params.get('lang');
@@ -353,6 +358,7 @@ export default function App() {
       </div>
 
       {selectedId && <TaskEditor />}
+      <WelcomeDialog />
       <MobileNav onMenu={() => setNavOpen(true)} />
       {navOpen && <div className="scrim nav-scrim" onClick={() => setNavOpen(false)} />}
       <SearchPalette open={searchOpen} onClose={() => setSearchOpen(false)} />

@@ -6,6 +6,7 @@ interface Env {
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;
+  GOOGLE_CLIENT_ID?: string;
 }
 
 interface PushItem {
@@ -295,6 +296,13 @@ export default {
     const url = new URL(request.url);
     if (request.method === 'OPTIONS' && url.pathname.startsWith('/api/')) {
       return new Response(null, { status: 204, headers: CORS });
+    }
+    if (url.pathname === '/api/config') {
+      // Public runtime config: lets the owner set the OAuth client in the dashboard
+      // without rebuilding, and every visitor signs in with one tap.
+      return new Response(JSON.stringify({ googleClientId: env.GOOGLE_CLIENT_ID?.trim() || null }), {
+        headers: { ...JSON_HEADERS, 'cache-control': 'public, max-age=300' },
+      });
     }
     if (url.pathname === '/api/ics') {
       try {

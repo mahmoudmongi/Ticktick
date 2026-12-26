@@ -3,6 +3,9 @@
   "name": "ticktick",
   "main": "worker/index.ts",
   "compatibility_flags": ["nodejs_compat"],
+  // GOOGLE_CLIENT_ID is supplied at runtime, not here: the GitHub secret of that name
+  // (see .github/workflows/deploy.yml) or a dashboard variable. Both feed /api/config,
+  // so visitors connect their own Google account with one tap.
   "build": {
     "command": "npm run build"
   },

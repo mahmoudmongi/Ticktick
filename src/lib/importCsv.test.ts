@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCsv, parseTickTickCsv } from './importCsv.ts';
+import { parseCsv, parseReminderMinutes, parseTickTickCsv } from './importCsv.ts';
 
 test('quoted fields may contain commas, quotes and newlines', () => {
   const rows = parseCsv('a,"b,1","say ""hi""",\r\n"multi\nline",e,f\n');
@@ -48,4 +48,57 @@ test('a repeat rule is folded into the notes and unknown lists fall back to the 
   const [task] = parseTickTickCsv(csv);
   assert.equal(task.list, 'الوارد');
   assert.equal(task.notes, 'يتكرر: يوميًا');
+});
+
+test('TickTick repeat rules become the app recurrence shapes', () => {
+  const csv = [
+    'Title,Repeat',
+    'تقرير يومي,RRULE:FREQ=DAILY',
+    'كل أسبوعين,RRULE:FREQ=WEEKLY;INTERVAL=2',
+    'اثنين وأربع,"RRULE:FREQ=WEEKLY;BYDAY=MO,TH"',
+    'أيام العمل,"RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"',
+    'شهري,RRULE:FREQ=MONTHLY;BYMONTHDAY=15',
+    'سنوي,RRULE:FREQ=YEARLY',
+    'بدون,',
+  ].join('\n');
+  const [daily, biweekly, twoDays, workdays, monthly, yearly, none] = parseTickTickCsv(csv);
+  assert.equal(daily.recurrence, 'daily');
+  assert.equal(biweekly.recurrence, 'custom');
+  assert.equal(biweekly.repeatEvery, 2);
+  assert.equal(biweekly.repeatUnit, 'week');
+  assert.deepEqual(twoDays.repeatOn, [1, 4]);
+  assert.equal(twoDays.recurrence, 'weekly');
+  assert.equal(workdays.recurrence, 'weekdays');
+  assert.equal(monthly.recurrence, 'monthly');
+  assert.equal(monthly.repeatDay, 15);
+  assert.equal(yearly.recurrence, 'yearly');
+  assert.equal(none.recurrence, undefined);
+  assert.match(daily.notes, /يتكرر: يوميًا/);
+});
+
+test('reminders arrive as minutes before the due time', () => {
+  assert.equal(parseReminderMinutes('TRIGGER:-PT30M'), 30);
+  assert.equal(parseReminderMinutes('TRIGGER:-PT1H30M'), 90);
+  assert.equal(parseReminderMinutes('TRIGGER:-P1D'), 1440);
+  assert.equal(parseReminderMinutes('10 دقائق قبل'), 10);
+  assert.equal(parseReminderMinutes('2 ساعة قبل'), 120);
+  assert.equal(parseReminderMinutes('15 minutes before'), 15);
+  assert.equal(parseReminderMinutes('عند الموعد'), 0);
+  assert.equal(parseReminderMinutes(''), null);
+
+  const csv = ['Title,Reminder', 'اجتماع,TRIGGER:-PT15M'].join('\n');
+  assert.deepEqual(parseTickTickCsv(csv)[0].reminders, [15]);
+});
+
+test('checklist tasks keep their items as subtasks, not as notes', () => {
+  const csv = [
+    'Title,Is Check list,Content',
+    'سفر,true,"جواز\nتذاكر\n- شاحن"',
+    'عادي,false,ملاحظة عادية',
+  ].join('\n');
+  const [trip, plain] = parseTickTickCsv(csv);
+  assert.deepEqual(trip.subtasks?.map((item) => item.title), ['جواز', 'تذاكر', 'شاحن']);
+  assert.equal(trip.notes, '');
+  assert.equal(plain.subtasks, undefined);
+  assert.equal(plain.notes, 'ملاحظة عادية');
 });
