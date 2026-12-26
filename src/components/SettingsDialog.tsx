@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Bell,
   CloudDownload,
   CloudUpload,
   Download,
@@ -12,6 +13,8 @@ import {
   Upload,
 } from 'lucide-react';
 import { useStore, useT } from '../store';
+import { buildPushItems, disablePush, enablePush, pushPermission, pushSupported, sendTestPush, syncPushSchedule } from '../lib/push';
+import { live } from '../lib/select';
 import { connectGoogle, syncNow } from '../lib/sync';
 import { ensureToken, forgetToken } from '../lib/google';
 import { listBackups, restoreBackup, type DriveFile } from '../lib/drive';
@@ -56,6 +59,57 @@ export const SettingsDialog = ({
   const [error, setError] = useState<string | null>(null);
   const [backups, setBackups] = useState<DriveFile[]>([]);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [pushError, setPushError] = useState<string | null>(null);
+  const supported = pushSupported();
+  const pushOn = supported && settings.pushEnabled === true && pushPermission() === 'granted';
+
+  const turnOnPush = async () => {
+    setBusy(true);
+    setPushError(null);
+    try {
+      const deviceId = useStore.getState().deviceId;
+      await enablePush(deviceId);
+      updateSettings({ pushEnabled: true });
+      const state = useStore.getState();
+      await syncPushSchedule(deviceId, buildPushItems(state.tasks, state.projects, state.settings.lang));
+      toast(t('pushEnabledToast'), { tone: 'success' });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'error';
+      setPushError(message === 'denied' ? t('pushDenied') : message === 'not-configured' ? t('pushNotConfigured') : message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const turnOffPush = async () => {
+    setBusy(true);
+    try {
+      await disablePush(useStore.getState().deviceId);
+      updateSettings({ pushEnabled: false });
+      toast(t('pushDisabledToast'), { tone: 'success' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const testPush = async () => {
+    setBusy(true);
+    setPushError(null);
+    try {
+      const state = useStore.getState();
+      const first = live(state.tasks).find((task) => !task.completed);
+      await sendTestPush(
+        state.deviceId,
+        first?.title ?? t('notificationsTitle'),
+        t('pushTestBody'),
+      );
+      toast(t('pushTestSent'), { tone: 'success' });
+    } catch (err) {
+      setPushError(err instanceof Error ? err.message : 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
   const { available, installed } = useInstall();
   const origin = window.location.origin;
 
@@ -270,7 +324,7 @@ export const SettingsDialog = ({
             </label>
           </section>
 
-          <section className="set-section">
+          <section className="set-section" data-key="notifications">
             <h3>{t('notifications')}</h3>
             <p className="set-note">
               {perm === 'granted' ? t('notifGranted') : perm === 'denied' ? t('notifDenied') : t('notifAsk')}
@@ -287,6 +341,31 @@ export const SettingsDialog = ({
                 {t('enableNotifications')}
               </button>
             )}
+
+            {!supported ? (
+              <p className="set-hint">{t('pushUnsupported')}</p>
+            ) : pushOn ? (
+              <>
+                <p className="set-note">{t('pushOnNote')}</p>
+                <div className="set-actions">
+                  <button className="btn btn-ghost sm" type="button" disabled={busy} onClick={testPush}>
+                    <Bell size={14} /> {t('pushTest')}
+                  </button>
+                  <button className="btn btn-ghost sm" type="button" disabled={busy} onClick={turnOffPush}>
+                    {t('pushDisable')}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="set-hint">{t('pushHint')}</p>
+                {pushError && <p className="set-error">{pushError}</p>}
+                <button className="btn btn-primary sm" type="button" disabled={busy} onClick={turnOnPush}>
+                  <Bell size={14} /> {t('pushEnable')}
+                </button>
+              </>
+            )}
+            <p className="set-hint">{t('pushIosHint')}</p>
           </section>
 
           <section className="set-section sync-section">

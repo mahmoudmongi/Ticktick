@@ -4,6 +4,7 @@ import { addDays, fmtDate, todayKey } from './lib/date';
 import { live } from './lib/select';
 import { isTyping } from './lib/utils';
 import { startSync } from './lib/sync';
+import { buildPushItems, syncPushSchedule } from './lib/push';
 import { useReminders } from './hooks/useReminders';
 import { filterSummary, liveFilters } from './lib/filters';
 import { Sidebar } from './components/Sidebar';
@@ -61,6 +62,8 @@ export default function App() {
     if (lang === 'ar' || lang === 'en') patch.lang = lang;
     if (theme === 'light' || theme === 'dark') patch.theme = theme;
     if (Object.keys(patch).length) useStore.getState().updateSettings(patch);
+    const taskParam = params.get('task');
+    if (taskParam) selectTask(taskParam);
     const v = params.get('view');
     const smart = ['inbox', 'today', 'next7', 'all', 'completed', 'trash', 'calendar', 'board', 'matrix', 'focus', 'habits'];
     if (v && smart.includes(v)) setView({ type: 'smart', id: v as never });
@@ -70,7 +73,17 @@ export default function App() {
       setSettingsFocus(params.get('settings') || null);
       setSettingsOpen(true);
     }
-  }, [setView]);
+  }, [setView, selectTask]);
+
+  // Keep the Worker's reminder list in step with the local tasks when push is on.
+  useEffect(() => {
+    if (!settings.pushEnabled) return;
+    const timer = window.setTimeout(() => {
+      const state = useStore.getState();
+      void syncPushSchedule(state.deviceId, buildPushItems(state.tasks, state.projects, state.settings.lang));
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [tasks, projects, settings.pushEnabled, settings.lang]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

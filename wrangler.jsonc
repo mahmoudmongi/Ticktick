@@ -1,12 +1,23 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "ticktick",
+  "main": "worker/index.ts",
+  "compatibility_flags": ["nodejs_compat"],
   "build": {
     "command": "npm run build"
   },
   "compatibility_date": "2026-12-25",
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  // Filled in by scripts/ensure-kv.mjs during deploy; push stays off until then.
+  "kv_namespaces": [{ "binding": "PUSH", "id": "__PUSH_KV_ID__" }],
+  "triggers": {
+    "crons": ["* * * * *"]
+  },
+  "observability": {
+    "enabled": true
   }
 }

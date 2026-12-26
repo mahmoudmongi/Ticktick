@@ -7,6 +7,12 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.ts',
+      injectManifest: {
+        globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
+      },
       includeAssets: ['icons/apple-touch-icon.png'],
       manifest: {
         name: 'مهام — منظّم المهام',
@@ -29,22 +35,6 @@ export default defineConfig({
         shortcuts: [
           { name: 'اليوم', url: '/?view=today', icons: [{ src: 'icons/icon-192.png', sizes: '192x192' }] },
           { name: 'التركيز', url: '/?view=focus', icons: [{ src: 'icons/icon-192.png', sizes: '192x192' }] },
-        ],
-      },
-      workbox: {
-        globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
-        navigateFallback: '/index.html',
-        cleanupOutdatedCaches: true,
-        runtimeCaching: [
-          {
-            urlPattern: ({ url }) => url.origin === 'https://fonts.googleapis.com' || url.origin === 'https://fonts.gstatic.com',
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'google-fonts',
-              expiration: { maxEntries: 24, maxAgeSeconds: 31_536_000 },
-              cacheableResponse: { statuses: [0, 200] },
-            },
-          },
         ],
       },
     }),

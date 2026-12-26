@@ -117,6 +117,7 @@ export interface Settings {
   group: 'none' | 'priority' | 'project' | 'due';
   accent: 'indigo' | 'blue' | 'teal' | 'rose' | 'amber';
   boardGroup: 'priority' | 'project';
+  pushEnabled?: boolean;
 }
 
 export interface FilterCond {

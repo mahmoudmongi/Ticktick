@@ -1,0 +1,133 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import worker from './index.ts';
+
+const b64u = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64url');
+
+const decode = (value: string) => new Uint8Array(Buffer.from(value, 'base64url'));
+
+const concat = (...parts: Uint8Array[]) => {
+  const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+  let offset = 0;
+  for (const part of parts) {
+    out.set(part, offset);
+    offset += part.length;
+  }
+  return out;
+};
+
+const hkdf = async (salt: Uint8Array, ikm: Uint8Array, info: Uint8Array, length: number) => {
+  const key = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'HKDF', hash: 'SHA-256', salt, info },
+    key,
+    length * 8,
+  );
+  return new Uint8Array(bits);
+};
+
+/** Decrypts an aes128gcm Web Push body the way a browser would. */
+const decrypt = async (body: Uint8Array, uaPrivate: CryptoKey, uaPublic: Uint8Array, authSecret: Uint8Array) => {
+  const salt = body.slice(0, 16);
+  const idLength = body[20];
+  const asPublic = body.slice(21, 21 + idLength);
+  const cipher = body.slice(21 + idLength);
+
+  const asKey = await crypto.subtle.importKey('raw', asPublic, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const shared = new Uint8Array(
+    await crypto.subtle.deriveBits({ name: 'ECDH', public: asKey }, uaPrivate, 256),
+  );
+
+  const ikm = await hkdf(authSecret, shared, concat(new TextEncoder().encode('WebPush: info\0'), uaPublic, asPublic), 32);
+  const cek = await hkdf(salt, ikm, new TextEncoder().encode('Content-Encoding: aes128gcm\0'), 16);
+  const nonce = await hkdf(salt, ikm, new TextEncoder().encode('Content-Encoding: nonce\0'), 12);
+  const key = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['decrypt']);
+  const plain = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: nonce }, key, cipher));
+  const end = plain[plain.length - 1] === 2 ? plain.length - 1 : plain.length;
+  return JSON.parse(new TextDecoder().decode(plain.slice(0, end)));
+};
+
+test('a due reminder is delivered as a Web Push notification titled with the task', async () => {
+  // a browser-side subscription
+  const ua = (await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, [
+    'deriveBits',
+  ])) as CryptoKeyPair;
+  const uaPublic = new Uint8Array(await crypto.subtle.exportKey('raw', ua.publicKey));
+  const authSecret = crypto.getRandomValues(new Uint8Array(16));
+
+  // VAPID identity for the worker
+  const vapid = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, [
+    'sign',
+  ])) as CryptoKeyPair;
+  const vapidPublic = new Uint8Array(await crypto.subtle.exportKey('raw', vapid.publicKey));
+  const jwk = await crypto.subtle.exportKey('jwk', vapid.privateKey);
+
+  const store = new Map<string, string>();
+  const env = {
+    PUSH: {
+      get: async (key: string) => store.get(key) ?? null,
+      put: async (key: string, value: string) => void store.set(key, value),
+      delete: async (key: string) => void store.delete(key),
+      list: async () => ({ keys: [...store.keys()].map((name) => ({ name })) }),
+    },
+    VAPID_PUBLIC_KEY: b64u(vapidPublic),
+    VAPID_PRIVATE_KEY: b64u(decode(jwk.d!)),
+    VAPID_SUBJECT: 'mailto:test@example.com',
+    ASSETS: { fetch: async () => new Response('asset') },
+  } as never;
+
+  const call = (path: string, body: unknown) =>
+    worker.fetch(
+      new Request(`https://app.test/api/push/${path}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+      env,
+    );
+
+  const subscribed = await call('subscribe', {
+    deviceId: 'dev-1',
+    subscription: { endpoint: 'https://push.test/abc', keys: { p256dh: b64u(uaPublic), auth: b64u(authSecret) } },
+  });
+  assert.equal(subscribed.status, 200);
+
+  const due = Date.now() - 60_000;
+  await call('schedule', {
+    deviceId: 'dev-1',
+    items: [{ id: 'task-1:0', at: due, title: 'مراجعة تقرير المبيعات', body: 'العمل · 10:00 ص', url: '/?task=task-1' }],
+  });
+
+  const captured: { url: string; init: RequestInit }[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (url: string, init: RequestInit) => {
+    captured.push({ url, init });
+    return new Response('', { status: 201 });
+  }) as typeof fetch;
+
+  try {
+    await worker.scheduled({} as never, env);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+
+  assert.equal(captured.length, 1);
+  assert.equal(captured[0].url, 'https://push.test/abc');
+  const headers = captured[0].init.headers as Record<string, string>;
+  assert.match(headers.Authorization, /^vapid t=[\w-]+\.[\w-]+\.[\w-]+, k=/);
+  assert.equal(headers['Content-Encoding'], 'aes128gcm');
+
+  const payload = await decrypt(captured[0].init.body as Uint8Array, ua.privateKey, uaPublic, authSecret);
+  assert.equal(payload.title, 'مراجعة تقرير المبيعات');
+  assert.equal(payload.body, 'العمل · 10:00 ص');
+  assert.equal(payload.url, '/?task=task-1');
+
+  // the same reminder is not sent twice
+  globalThis.fetch = (async () => new Response('', { status: 201 })) as typeof fetch;
+  try {
+    await worker.scheduled({} as never, env);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  assert.equal(captured.length, 1);
+});

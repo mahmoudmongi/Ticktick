@@ -1,0 +1,298 @@
+interface Env {
+  ASSETS: { fetch: (request: Request) => Promise<Response> };
+  PUSH: KVNamespace;
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
+  VAPID_SUBJECT?: string;
+}
+
+interface PushItem {
+  id: string;
+  at: number;
+  title: string;
+  body: string;
+  url: string;
+}
+
+interface Subscription {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+}
+
+interface DeviceRecord {
+  subscription: Subscription;
+  tz: string;
+  label: string;
+  updatedAt: number;
+  items: PushItem[];
+  sent: string[];
+}
+
+const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8' };
+const CORS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-headers': 'content-type',
+  'access-control-allow-methods': 'GET,POST,OPTIONS',
+};
+
+const json = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { ...JSON_HEADERS, ...CORS } });
+
+const text = (encoder: TextEncoder, value: string) => encoder.encode(value);
+
+const b64uDecode = (value: string) => {
+  const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
+  const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4);
+  const raw = atob(padded);
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  return bytes;
+};
+
+const b64uEncode = (buffer: ArrayBuffer | Uint8Array) => {
+  const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+};
+
+const concat = (...parts: Uint8Array[]) => {
+  const total = parts.reduce((sum, part) => sum + part.length, 0);
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const part of parts) {
+    out.set(part, offset);
+    offset += part.length;
+  }
+  return out;
+};
+
+const hkdf = async (salt: Uint8Array, ikm: Uint8Array, info: Uint8Array, length: number) => {
+  const key = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info }, key, length * 8);
+  return new Uint8Array(bits);
+};
+
+/** RFC 8291 aes128gcm payload for one subscription. */
+const encryptPayload = async (payload: string, subscription: Subscription) => {
+  const encoder = new TextEncoder();
+  const uaPublic = b64uDecode(subscription.keys.p256dh);
+  const authSecret = b64uDecode(subscription.keys.auth);
+
+  const ephemeral = (await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, [
+    'deriveBits',
+  ])) as CryptoKeyPair;
+  const rawPublic = (await crypto.subtle.exportKey('raw', ephemeral.publicKey)) as ArrayBuffer;
+  const asPublic = new Uint8Array(rawPublic);
+  const uaKey = await crypto.subtle.importKey(
+    'raw',
+    uaPublic.buffer as ArrayBuffer,
+    { name: 'ECDH', namedCurve: 'P-256' },
+    false,
+    [],
+  );
+  // workers-types spells the peer key `$public`; the runtime takes `public`
+  const params = { name: 'ECDH', public: uaKey } as unknown as SubtleCryptoDeriveKeyAlgorithm;
+  const shared = new Uint8Array(await crypto.subtle.deriveBits(params, ephemeral.privateKey, 256));
+
+  const ikm = await hkdf(
+    authSecret,
+    shared,
+    concat(text(encoder, 'WebPush: info\0'), uaPublic, asPublic),
+    32,
+  );
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const cek = await hkdf(salt, ikm, text(encoder, 'Content-Encoding: aes128gcm\0'), 16);
+  const nonce = await hkdf(salt, ikm, text(encoder, 'Content-Encoding: nonce\0'), 12);
+
+  const aesKey = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']);
+  const padded = concat(text(encoder, payload), new Uint8Array([2]));
+  const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, aesKey, padded));
+
+  const recordSize = new Uint8Array(4);
+  new DataView(recordSize.buffer).setUint32(0, 4096);
+  return concat(salt, recordSize, new Uint8Array([asPublic.length]), asPublic, cipher);
+};
+
+const vapidHeaders = async (env: Env, endpoint: string) => {
+  if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) throw new Error('missing-vapid');
+  const publicBytes = b64uDecode(env.VAPID_PUBLIC_KEY);
+  const privateBytes = b64uDecode(env.VAPID_PRIVATE_KEY);
+  const key = await crypto.subtle.importKey(
+    'jwk',
+    {
+      kty: 'EC',
+      crv: 'P-256',
+      x: b64uEncode(publicBytes.slice(1, 33)),
+      y: b64uEncode(publicBytes.slice(33, 65)),
+      d: b64uEncode(privateBytes),
+    },
+    { name: 'ECDSA', namedCurve: 'P-256' },
+    false,
+    ['sign'],
+  );
+
+  const encoder = new TextEncoder();
+  const header = b64uEncode(text(encoder, JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
+  const claims = b64uEncode(
+    text(
+      encoder,
+      JSON.stringify({
+        aud: new URL(endpoint).origin,
+        exp: Math.floor(Date.now() / 1000) + 6 * 3600,
+        sub: env.VAPID_SUBJECT || 'mailto:noreply@example.com',
+      }),
+    ),
+  );
+  const signature = await crypto.subtle.sign(
+    { name: 'ECDSA', hash: 'SHA-256' },
+    key,
+    text(encoder, `${header}.${claims}`),
+  );
+  return {
+    Authorization: `vapid t=${header}.${claims}.${b64uEncode(signature)}, k=${env.VAPID_PUBLIC_KEY}`,
+    'Content-Encoding': 'aes128gcm',
+    'Content-Type': 'application/octet-stream',
+    TTL: '86400',
+  };
+};
+
+const sendPush = async (env: Env, subscription: Subscription, payload: unknown) => {
+  const body = await encryptPayload(JSON.stringify(payload), subscription);
+  const headers = await vapidHeaders(env, subscription.endpoint);
+  return fetch(subscription.endpoint, { method: 'POST', headers, body });
+};
+
+const readRecord = async (env: Env, deviceId: string) => {
+  const raw = await env.PUSH.get(`sub:${deviceId}`);
+  return raw ? (JSON.parse(raw) as DeviceRecord) : null;
+};
+
+const writeRecord = async (env: Env, deviceId: string, record: DeviceRecord) => {
+  await env.PUSH.put(`sub:${deviceId}`, JSON.stringify(record));
+};
+
+const handleApi = async (request: Request, env: Env, url: URL) => {
+  const route = url.pathname.replace('/api/push/', '');
+  const body = request.method === 'POST' ? ((await request.json().catch(() => ({}))) as Record<string, unknown>) : {};
+
+  if (route === 'key') {
+    if (!env.VAPID_PUBLIC_KEY) return json({ error: 'not-configured' }, 503);
+    return json({ key: env.VAPID_PUBLIC_KEY });
+  }
+
+  if (route === 'subscribe') {
+    const deviceId = String(body.deviceId ?? '');
+    const subscription = body.subscription as Subscription | undefined;
+    if (!deviceId || !subscription?.endpoint) return json({ error: 'bad-request' }, 400);
+    const existing = await readRecord(env, deviceId);
+    await writeRecord(env, deviceId, {
+      subscription,
+      tz: String(body.tz ?? 'UTC'),
+      label: String(body.label ?? 'device'),
+      updatedAt: Date.now(),
+      items: existing?.items ?? [],
+      sent: existing?.sent ?? [],
+    });
+    return json({ ok: true });
+  }
+
+  if (route === 'schedule') {
+    const deviceId = String(body.deviceId ?? '');
+    const items = Array.isArray(body.items) ? (body.items as PushItem[]) : [];
+    const existing = await readRecord(env, deviceId);
+    if (!existing) return json({ error: 'unknown-device' }, 404);
+    const keep = new Set(items.map((item) => `${item.id}@${item.at}`));
+    await writeRecord(env, deviceId, {
+      ...existing,
+      updatedAt: Date.now(),
+      items: items.slice(0, 400),
+      sent: existing.sent.filter((key) => keep.has(key)).slice(-400),
+    });
+    return json({ ok: true, count: items.length });
+  }
+
+  if (route === 'unsubscribe') {
+    const deviceId = String(body.deviceId ?? '');
+    if (deviceId) await env.PUSH.delete(`sub:${deviceId}`);
+    return json({ ok: true });
+  }
+
+  if (route === 'test') {
+    const deviceId = String(body.deviceId ?? '');
+    const record = await readRecord(env, deviceId);
+    if (!record) return json({ error: 'unknown-device' }, 404);
+    const response = await sendPush(env, record.subscription, {
+      title: String(body.title ?? 'مهام'),
+      body: String(body.body ?? ''),
+      url: String(body.url ?? '/'),
+      tag: 'maham-test',
+    });
+    return json({ ok: response.ok, status: response.status, detail: await response.text().catch(() => '') });
+  }
+
+  return json({ error: 'not-found' }, 404);
+};
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    if (request.method === 'OPTIONS' && url.pathname.startsWith('/api/')) {
+      return new Response(null, { status: 204, headers: CORS });
+    }
+    if (url.pathname.startsWith('/api/push/')) {
+      try {
+        return await handleApi(request, env, url);
+      } catch (error) {
+        return json({ error: error instanceof Error ? error.message : 'error' }, 500);
+      }
+    }
+    return env.ASSETS.fetch(request);
+  },
+
+  async scheduled(_event: ScheduledController, env: Env): Promise<void> {
+    if (!env.PUSH) return;
+    const now = Date.now();
+    const list = await env.PUSH.list({ prefix: 'sub:' });
+    for (const entry of list.keys) {
+      const deviceId = entry.name.slice(4);
+      const record = await readRecord(env, deviceId);
+      if (!record) continue;
+
+      const due = record.items.filter((item) => {
+        const key = `${item.id}@${item.at}`;
+        return item.at <= now && item.at > now - 15 * 60_000 && !record.sent.includes(key);
+      });
+      if (!due.length) continue;
+
+      let stale = false;
+      for (const item of due) {
+        try {
+          const response = await sendPush(env, record.subscription, {
+            title: item.title,
+            body: item.body,
+            url: item.url,
+            tag: item.id,
+            at: item.at,
+          });
+          if (response.status === 404 || response.status === 410) {
+            stale = true;
+            break;
+          }
+        } catch {
+          stale = true;
+          break;
+        }
+        record.sent.push(`${item.id}@${item.at}`);
+      }
+
+      if (stale) {
+        await env.PUSH.delete(`sub:${deviceId}`);
+        continue;
+      }
+      record.sent = record.sent.slice(-400);
+      record.items = record.items.filter((item) => item.at > now - 60 * 60_000);
+      await writeRecord(env, deviceId, record);
+    }
+  },
+};
