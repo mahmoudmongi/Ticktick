@@ -40,14 +40,16 @@ test('a TickTick export becomes tasks with list, tags, due time and priority', (
   assert.equal(tasks[1].completedAt, new Date('2026-12-28T09:15:00').getTime());
 });
 
-test('a repeat rule is folded into the notes and unknown lists fall back to the inbox', () => {
+test('a daily repeat becomes a real recurrence and unknown lists fall back to the inbox', () => {
   const csv = [
     'List,Title,Repeat,Due Date',
     ',تمرين,RRULE:FREQ=DAILY;INTERVAL=1,2026-12-27',
   ].join('\n');
   const [task] = parseTickTickCsv(csv);
   assert.equal(task.list, 'الوارد');
-  assert.equal(task.notes, 'يتكرر: يوميًا');
+  assert.equal(task.recurrence, 'daily');
+  assert.equal(task.repeatEvery, 1);
+  assert.equal(task.notes, '');
 });
 
 test('TickTick repeat rules become the app recurrence shapes', () => {
@@ -73,7 +75,7 @@ test('TickTick repeat rules become the app recurrence shapes', () => {
   assert.equal(monthly.repeatDay, 15);
   assert.equal(yearly.recurrence, 'yearly');
   assert.equal(none.recurrence, undefined);
-  assert.match(daily.notes, /يتكرر: يوميًا/);
+  assert.equal(daily.notes, '');
 });
 
 test('reminders arrive as minutes before the due time', () => {

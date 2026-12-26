@@ -24,6 +24,7 @@ import { connectGoogle, syncNow } from '../lib/sync';
 import { ensureToken, forgetToken } from '../lib/google';
 import { listBackups, restoreBackup, type DriveFile } from '../lib/drive';
 import { downloadFile } from '../lib/utils';
+import { toTickTickCsv } from '../lib/exportCsv';
 import { cn } from '../lib/utils';
 import { ConfirmDialog, Modal, Segmented } from './ui';
 import { todayKey } from '../lib/date';
@@ -559,6 +560,7 @@ export const SettingsDialog = ({
                 )}
                 <details className="set-advanced" open={!clientIdNow}>
                   <summary>{t('advancedSetup')}</summary>
+                  {!clientIdNow && <p className="set-hint">{t('googleOwnerHint')}</p>}
                 <label className="field">
                   <span className="field-label">{t('clientIdLabel')}</span>
                   <input
@@ -704,6 +706,21 @@ export const SettingsDialog = ({
                 }}
               >
                 <CalendarDays size={14} /> {t('exportIcs')}
+              </button>
+              <button
+                className="btn btn-ghost sm"
+                type="button"
+                onClick={() => {
+                  const state = useStore.getState();
+                  downloadFile(
+                    `maham-ticktick-${todayKey()}.csv`,
+                    toTickTickCsv(state.tasks, state.projects, Intl.DateTimeFormat().resolvedOptions().timeZone),
+                    'text/csv;charset=utf-8',
+                  );
+                  state.toast(t('exportedCsvToast'), { tone: 'success' });
+                }}
+              >
+                <FileSpreadsheet size={14} /> {t('exportCsv')}
               </button>
               <button className="btn btn-ghost sm" type="button" onClick={() => fileRef.current?.click()}>
                 <Upload size={14} /> {t('importData')}

@@ -91,15 +91,6 @@ const toTimestamp = (value: string): number | null => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 
-const REPEAT_LABELS: Partial<Record<Recurrence, string>> = {
-  daily: 'يوميًا',
-  weekdays: 'أيام العمل',
-  weekly: 'أسبوعيًا',
-  monthly: 'شهريًا',
-  yearly: 'سنويًا',
-  custom: 'كل فترة',
-};
-
 const WEEKDAYS: Record<string, number> = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
 
 /** TickTick writes either an RRULE ("RRULE:FREQ=WEEKLY;BYDAY=MO,WE") or plain words */
@@ -190,9 +181,9 @@ export const parseTickTickCsv = (text: string): ImportedTask[] => {
     return -1;
   };
 
-  const title = column('Title', 'Task Name', 'Name');
+  const title = column('Title', 'Task Name', 'Name', 'Task Title');
   if (title < 0) return [];
-  const list = column('List', 'Folder', 'Project');
+  const list = column('List Name', 'List', 'Folder Name', 'Folder', 'Project');
   const tags = column('Tags', 'Tag');
   const content = column('Content', 'Notes', 'Description');
   const due = column('Due Date', 'Due', 'End Date');
@@ -216,9 +207,7 @@ export const parseTickTickCsv = (text: string): ImportedTask[] => {
     const contentValue = pick(row, content);
     const isChecklist = /^(true|yes|1)|checklist|check list/i.test(pick(row, checklist));
     const checklistItems = isChecklist ? parseChecklist(contentValue) : [];
-    const notes = [isChecklist ? '' : contentValue, repeatRule ? `يتكرر: ${REPEAT_LABELS[repeatRule.recurrence] ?? ''}` : '']
-      .filter(Boolean)
-      .join('\n');
+    const notes = isChecklist ? '' : contentValue;
     const reminderMinutes = parseReminderMinutes(pick(row, reminder));
 
     tasks.push({
@@ -232,7 +221,8 @@ export const parseTickTickCsv = (text: string): ImportedTask[] => {
       due: dueValue ? dateKey(dueValue) : null,
       time: dueValue ? timeOf(dueValue) : null,
       priority: toPriority(pick(row, priority)),
-      completed: /completed|done|مكتمل/i.test(pick(row, status)),
+      // TickTick writes 2 for a completed task, 0 otherwise
+      completed: pick(row, status) === '2' || /completed|done|مكتمل/i.test(pick(row, status)),
       completedAt: toTimestamp(pick(row, completedTime)),
       ...(repeatRule
         ? {
