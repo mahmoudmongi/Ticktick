@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { nextOccurrence } from './recurrence.ts';
+import { addDays, todayKey } from './date.ts';
 
 const task = (extra: Record<string, unknown>) => ({ due: '2026-12-25', recurrence: 'none', ...extra }) as any;
 
@@ -47,4 +48,16 @@ test('monthly repeats on the chosen day of the month', () => {
   );
   // no repeatDay keeps the due date's day
   assert.equal(nextOccurrence(task({ recurrence: 'monthly' })), '2027-01-25');
+});
+
+test('repeat after completion counts from the day the task was finished', () => {
+  const today = todayKey();
+  const late = { recurrence: 'daily', due: addDays(today, -3), repeatFromCompletion: true } as never;
+  assert.equal(nextOccurrence(late), addDays(today, 1));
+
+  const onTime = { recurrence: 'daily', due: addDays(today, 2), repeatFromCompletion: true } as never;
+  assert.equal(nextOccurrence(onTime), addDays(today, 3));
+
+  const plain = { recurrence: 'daily', due: addDays(today, -3) } as never;
+  assert.equal(nextOccurrence(plain), addDays(today, -2));
 });

@@ -34,6 +34,8 @@ export interface Task extends Syncable {
   recurrence: Recurrence;
   /** interval for recurrence 'custom' */
   repeatEvery: number;
+  /** schedule the next occurrence from the completion day, not from the due date */
+  repeatFromCompletion?: boolean;
   repeatUnit: RepeatUnit;
   /** weekly recurrence on these weekdays (0 = Sunday) */
   repeatOn?: number[];
@@ -67,6 +69,8 @@ export interface Habit extends Syncable {
   icon: string;
   /** times per week */
   target: number;
+  /** times the habit must be logged per day to count as done */
+  perDay?: number;
   /** dateKey (YYYY-MM-DD) -> count */
   log: Record<string, number>;
   /** dateKey -> short daily note */

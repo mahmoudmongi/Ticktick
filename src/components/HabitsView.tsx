@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Bell, Check, Flame, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Bell, Check, Flame, Minus, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useStore, useT } from '../store';
 import { cn, HABIT_COLORS, HABIT_ICONS } from '../lib/utils';
 import { allDayNames, todayKey } from '../lib/date';
-import { habitMonth, habitMonthRate, habitStreak, habitWeek, habitWeekCount, live } from '../lib/select';
+import { habitMonth, habitMonthRate, habitStreak, habitTarget, habitWeek, habitWeekCount, live } from '../lib/select';
 import { EntityIcon, Modal } from './ui';
 import { HabitDetail } from './HabitDetail';
 
@@ -15,6 +15,7 @@ export const HabitsView = () => {
   const addHabit = useStore((s) => s.addHabit);
   const deleteHabit = useStore((s) => s.deleteHabit);
   const toggleHabitDay = useStore((s) => s.toggleHabitDay);
+  const bumpHabit = useStore((s) => s.bumpHabit);
   const updateHabit = useStore((s) => s.updateHabit);
   const toast = useStore((s) => s.toast);
 
@@ -24,6 +25,7 @@ export const HabitsView = () => {
   const [icon, setIcon] = useState(HABIT_ICONS[0]);
   const [target, setTarget] = useState(5);
   const [reminderTime, setReminderTime] = useState('');
+  const [perDay, setPerDay] = useState(1);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [detailId, setDetailId] = useState<string | null>(
@@ -39,10 +41,10 @@ export const HabitsView = () => {
   const submit = () => {
     if (!name.trim()) return;
     if (editingId) {
-      updateHabit(editingId, { name: name.trim(), color, icon, target, reminderTime: reminderTime || null });
+      updateHabit(editingId, { name: name.trim(), color, icon, target, reminderTime: reminderTime || null, perDay });
       toast(t('savedToast'), { tone: 'success' });
     } else {
-      addHabit(name, color, icon, target, reminderTime || null);
+      addHabit(name, color, icon, target, reminderTime || null, perDay);
       toast(t('addedToast'), { tone: 'success' });
     }
     setName('');
@@ -57,6 +59,7 @@ export const HabitsView = () => {
     setIcon(habit?.icon ?? HABIT_ICONS[0]);
     setTarget(habit?.target ?? 5);
     setReminderTime(habit?.reminderTime ?? '');
+    setPerDay(habit?.perDay ?? 1);
     setCreating(true);
   };
 
@@ -89,7 +92,9 @@ export const HabitsView = () => {
           const week = habitWeek(habit, weekStart);
           const count = habitWeekCount(habit, weekStart);
           const streak = habitStreak(habit);
-          const doneToday = !!habit.log[todayKey()];
+          const target = habitTarget(habit);
+          const todayCount = habit.log[todayKey()] ?? 0;
+          const doneToday = todayCount >= target;
           return (
             <article key={habit.id} className={cn('habit-card', doneToday && 'is-done')} style={{ ['--hc' as string]: habit.color }}>
               <header className="habit-top">
@@ -171,14 +176,38 @@ export const HabitsView = () => {
                 <span className="habit-count">
                   {count}/{habit.target}
                 </span>
-                <button
-                  className={cn('habit-check', doneToday && 'on')}
-                  onClick={() => toggleHabitDay(habit.id, todayKey())}
-                  type="button"
-                >
-                  <Check size={13} strokeWidth={3} />
-                  {doneToday ? t('checkedToday') : t('checkToday')}
-                </button>
+                {target > 1 ? (
+                  <div className="habit-counter">
+                    <button
+                      className="icon-btn sm"
+                      type="button"
+                      aria-label={t('habitUndoStep')}
+                      onClick={() => bumpHabit(habit.id, todayKey(), -1)}
+                    >
+                      <Minus size={12} />
+                    </button>
+                    <span className={cn('habit-counter-value', doneToday && 'on')}>
+                      {todayCount}/{target}
+                    </span>
+                    <button
+                      className={cn('icon-btn sm habit-plus', doneToday && 'on')}
+                      type="button"
+                      aria-label={t('habitLogStep')}
+                      onClick={() => bumpHabit(habit.id, todayKey(), 1)}
+                    >
+                      <Plus size={12} strokeWidth={3} />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    className={cn('habit-check', doneToday && 'on')}
+                    onClick={() => toggleHabitDay(habit.id, todayKey())}
+                    type="button"
+                  >
+                    <Check size={13} strokeWidth={3} />
+                    {doneToday ? t('checkedToday') : t('checkToday')}
+                  </button>
+                )}
               </div>
             </article>
           );
@@ -232,6 +261,17 @@ export const HabitsView = () => {
               </button>
             ))}
           </div>
+        </div>
+        <div className="field">
+          <span className="field-label">{t('habitPerDay')}</span>
+          <div className="stepper wide">
+            {[1, 2, 3, 4, 5, 6, 8, 10].map((n) => (
+              <button key={n} className={cn(perDay === n && 'on')} onClick={() => setPerDay(n)} type="button">
+                {n}
+              </button>
+            ))}
+          </div>
+          <p className="set-hint">{t('habitPerDayHint')}</p>
         </div>
         <div className="field">
           <span className="field-label">{t('habitReminderLabel')}</span>

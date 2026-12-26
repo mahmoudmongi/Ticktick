@@ -114,22 +114,23 @@ const seedHabits = (): Habit[] => {
   const defs = [
     { name: 'قراءة', icon: 'book-open', target: 6 },
     { name: 'رياضة', icon: 'dumbbell', target: 4 },
-    { name: 'ماء 8 أكواب', icon: 'droplets', target: 7 },
+    { name: 'ماء 8 أكواب', icon: 'droplets', target: 7, perDay: 8 },
     { name: 'تأمل', icon: 'brain', target: 5 },
   ];
   const t = todayKey();
   return defs.map((d, i) => {
     const log: Record<string, number> = {};
     for (let back = 1; back < 12; back++) {
-      if ((back * (i + 2)) % 5 !== 0) log[addDays(t, -back)] = 1;
+      if ((back * (i + 2)) % 5 !== 0) log[addDays(t, -back)] = d.perDay ?? 1;
     }
-    if (i !== 3) log[t] = 1;
+    if (i !== 3) log[t] = d.perDay ?? 1;
     return {
       id: uid(),
       name: d.name,
       color: colors[i],
       icon: d.icon,
       target: d.target,
+      perDay: d.perDay ?? 1,
       log,
       createdAt: now() - 86_400_000 * 30,
       updatedAt: now(),
@@ -184,10 +185,18 @@ interface State {
   addTemplate: (input: Omit<TaskTemplate, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'>) => string;
   deleteTemplate: (id: string) => void;
 
-  addHabit: (name: string, color: string, icon: string, target: number, reminderTime?: string | null) => string;
+  addHabit: (
+    name: string,
+    color: string,
+    icon: string,
+    target: number,
+    reminderTime?: string | null,
+    perDay?: number,
+  ) => string;
   updateHabit: (id: string, patch: Partial<Habit>) => void;
   deleteHabit: (id: string) => void;
   toggleHabitDay: (id: string, dateKey: string) => void;
+  bumpHabit: (id: string, dateKey: string, delta: number) => void;
 
   logSession: (minutes: number, taskId: string | null) => void;
   updateSettings: (patch: Partial<Settings>) => void;
@@ -476,7 +485,7 @@ export const useStore = create<State>()(
         }));
       },
 
-      addHabit: (name, color, icon, target, reminderTime = null) => {
+      addHabit: (name, color, icon, target, reminderTime = null, perDay = 1) => {
         const id = uid();
         set((s) => ({
           habits: [
@@ -488,6 +497,7 @@ export const useStore = create<State>()(
               icon,
               target,
               reminderTime,
+              perDay,
               log: {},
               createdAt: now(),
               updatedAt: now(),
@@ -513,8 +523,22 @@ export const useStore = create<State>()(
           habits: s.habits.map((h) => {
             if (h.id !== id) return h;
             const log = { ...h.log };
-            if (log[dateKey]) delete log[dateKey];
-            else log[dateKey] = 1;
+            const target = Math.max(1, h.perDay ?? 1);
+            if ((log[dateKey] ?? 0) >= target) delete log[dateKey];
+            else log[dateKey] = target;
+            return { ...h, log, updatedAt: now() };
+          }),
+        })),
+
+      bumpHabit: (id, dateKey, delta) =>
+        set((s) => ({
+          habits: s.habits.map((h) => {
+            if (h.id !== id) return h;
+            const log = { ...h.log };
+            const target = Math.max(1, h.perDay ?? 1);
+            const next = Math.min(target, Math.max(0, (log[dateKey] ?? 0) + delta));
+            if (next <= 0) delete log[dateKey];
+            else log[dateKey] = next;
             return { ...h, log, updatedAt: now() };
           }),
         })),

@@ -1473,3 +1473,11 @@ input, select, textarea { font: inherit; color: inherit; }
 .time-field { display: flex; align-items: center; gap: 8px; }
 .time-field .input { flex: 1; min-width: 0; }
 .quiet-sep { color: var(--muted); }
+.habit-counter { display: inline-flex; align-items: center; gap: 4px; }
+.habit-counter-value { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); min-width: 32px; text-align: center; }
+.habit-counter-value.on { color: var(--accent); font-weight: 600; }
+.habit-cal-part { position: absolute; bottom: 1px; font-size: 8px; line-height: 1; opacity: .8; }
+.habit-detail-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.repeat-after { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.habit-plus { background: color-mix(in srgb, var(--hc, var(--accent)) 14%, transparent); color: var(--hc, var(--accent)); border-radius: 999px; }
+.habit-plus.on { background: var(--hc, var(--accent)); color: #fff; }

@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, Flame } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Flame, Minus, Plus } from 'lucide-react';
 import { useStore, useT } from '../store';
 import { cn } from '../lib/utils';
 import { allDayNames, fromKey, monthMatrix, monthName, todayKey } from '../lib/date';
-import { habitStreak } from '../lib/select';
+import { habitDayDone, habitStreak, habitTarget } from '../lib/select';
 import { EntityIcon, Modal } from './ui';
 
 export const HabitDetail = ({ habitId, onClose }: { habitId: string | null; onClose: () => void }) => {
@@ -12,6 +12,7 @@ export const HabitDetail = ({ habitId, onClose }: { habitId: string | null; onCl
   const weekStart = useStore((s) => s.settings.weekStart);
   const habits = useStore((s) => s.habits);
   const toggleHabitDay = useStore((s) => s.toggleHabitDay);
+  const bumpHabit = useStore((s) => s.bumpHabit);
   const updateHabit = useStore((s) => s.updateHabit);
 
   const habit = habits.find((h) => h.id === habitId && !h.deletedAt);
@@ -30,8 +31,10 @@ export const HabitDetail = ({ habitId, onClose }: { habitId: string | null; onCl
   const monthKeys = cells.filter((key) => fromKey(key).getMonth() === cursor.m);
   const counted = monthKeys.filter((key) => key <= todayKey());
   const rate = counted.length
-    ? Math.round((counted.filter((key) => (habit.log[key] ?? 0) > 0).length / counted.length) * 100)
+    ? Math.round((counted.filter((key) => habitDayDone(habit, key)).length / counted.length) * 100)
     : 0;
+  const target = habitTarget(habit);
+  const selectedCount = habit.log[selected] ?? 0;
 
   const shift = (delta: number) => {
     const d = new Date(cursor.y, cursor.m + delta, 1);
@@ -75,7 +78,8 @@ export const HabitDetail = ({ habitId, onClose }: { habitId: string | null; onCl
         {cells.map((key) => {
           const day = fromKey(key);
           const outside = day.getMonth() !== cursor.m;
-          const done = (habit.log[key] ?? 0) > 0;
+          const count = habit.log[key] ?? 0;
+          const done = count >= target;
           return (
             <button
               key={key}
@@ -95,7 +99,11 @@ export const HabitDetail = ({ habitId, onClose }: { habitId: string | null; onCl
               }}
             >
               {day.getDate()}
-              {done && <Check size={8} strokeWidth={4} className="habit-cal-check" />}
+              {done ? (
+                <Check size={8} strokeWidth={4} className="habit-cal-check" />
+              ) : count > 0 ? (
+                <span className="habit-cal-part">{count}</span>
+              ) : null}
             </button>
           );
         })}
@@ -105,6 +113,29 @@ export const HabitDetail = ({ habitId, onClose }: { habitId: string | null; onCl
         <span className="meta-text">
           {monthName(cursor.m, lang)} · {t('habitMonthShort', { n: rate })}
         </span>
+        {selected <= todayKey() && (
+          <div className="habit-counter">
+            <button
+              className="icon-btn sm"
+              type="button"
+              aria-label={t('habitUndoStep')}
+              onClick={() => bumpHabit(habit.id, selected, -1)}
+            >
+              <Minus size={12} />
+            </button>
+            <span className={cn('habit-counter-value', selectedCount >= target && 'on')}>
+              {selectedCount}/{target}
+            </span>
+            <button
+              className="icon-btn sm"
+              type="button"
+              aria-label={t('habitLogStep')}
+              onClick={() => bumpHabit(habit.id, selected, 1)}
+            >
+              <Plus size={12} />
+            </button>
+          </div>
+        )}
       </div>
 
       <label className="habit-detail-note">

@@ -12,7 +12,11 @@ const nextWeekdayOnly = (base: string) => {
 };
 
 export const nextOccurrence = (task: Task): string => {
-  const base = task.due ?? todayKey();
+  const today = todayKey();
+  const due = task.due ?? today;
+  // "after completion" keeps the gap between finishing and the next round, and never
+  // lands in the past when the task was completed late
+  const base = task.repeatFromCompletion ? (due < today ? today : due) : due;
   switch (task.recurrence) {
     case 'daily':
       return addDays(base, 1);

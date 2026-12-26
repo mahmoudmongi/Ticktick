@@ -294,6 +294,16 @@ export const TaskEditor = () => {
                   })}
                 </div>
               )}
+              {task.recurrence !== 'none' && (
+                <label className="repeat-after">
+                  <input
+                    type="checkbox"
+                    checked={!!task.repeatFromCompletion}
+                    onChange={(e) => patch({ repeatFromCompletion: e.target.checked })}
+                  />
+                  <span>{t('repeatFromCompletion')}</span>
+                </label>
+              )}
               {task.recurrence === 'custom' && (
                 <div className="repeat-custom">
                   <span>{t('repeatEvery')}</span>

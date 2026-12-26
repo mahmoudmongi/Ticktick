@@ -160,7 +160,7 @@ export const buildPushItems = (tasks: Task[], projects: Project[], options: Push
         start.getDate(),
       ).padStart(2, '0')}`;
       const at = new Date(`${key}T${habit.reminderTime}`).getTime();
-      if (!habit.log[key] && at > now + 15_000 && at <= horizon) {
+      if ((habit.log[key] ?? 0) < Math.max(1, habit.perDay ?? 1) && at > now + 15_000 && at <= horizon) {
         items.push({
           id: `${habit.id}:habit:${key}`,
           at,
