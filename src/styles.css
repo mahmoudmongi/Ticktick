@@ -556,6 +556,7 @@ input, select, textarea { font: inherit; color: inherit; }
 .day-task:hover { background: var(--surface-2); }
 .day-task-title { flex: 1; border: 0; background: transparent; text-align: start; font-size: 13px; }
 .day-task.is-done .day-task-title { text-decoration: line-through; color: var(--muted); }
+.day-task.is-wont .day-task-title { color: var(--muted); text-decoration: line-through; text-decoration-style: dashed; opacity: .75; }
 .day-add { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); margin-top: 8px; padding-top: 10px; color: var(--muted); }
 .day-add input { flex: 1; border: 0; background: transparent; font-size: 12.5px; }
 .day-add input:focus { outline: none; }

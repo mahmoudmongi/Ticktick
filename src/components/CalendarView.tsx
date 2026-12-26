@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useStore, useT } from '../store';
 import type { Task } from '../types';
-import { addDays, allDayNames, endTime, fmtDate, fmtDuration, fmtTime, monthMatrix, monthName, relativeDay, startOfWeek, taskDays, todayKey } from '../lib/date';
+import { addDays, allDayNames, diffDays, endTime, fmtDate, fmtDuration, fmtTime, monthMatrix, monthName, relativeDay, startOfWeek, taskDays, todayKey } from '../lib/date';
 import { cn, PRIORITY_META } from '../lib/utils';
 import { live } from '../lib/select';
 import { Segmented } from './ui';
@@ -10,6 +10,14 @@ import { agendaDays, dayLoad, yearMonths } from '../lib/calendar';
 import { isOpen } from '../lib/select';
 import { eventsByDay, useFeedEvents } from '../lib/feed';
 import type { IcsEvent } from '../lib/ics';
+
+type CalMode = 'month' | 'week' | 'day' | 'year' | 'agenda';
+const MODES: CalMode[] = ['month', 'week', 'day', 'year', 'agenda'];
+
+const initialMode = (): CalMode => {
+  const wanted = new URLSearchParams(location.search).get('cal');
+  return MODES.find((mode) => mode === wanted) ?? 'month';
+};
 
 const FeedChip = ({ event, lang }: { event: IcsEvent; lang: 'ar' | 'en' }) => (
   <span className="cal-item is-feed" title={event.location ?? event.title}>
@@ -35,7 +43,7 @@ export const CalendarView = () => {
   const [cursor, setCursor] = useState({ y: now.getFullYear(), m: now.getMonth() });
   const [selected, setSelected] = useState<string>(todayKey());
   const [draft, setDraft] = useState('');
-  const [mode, setMode] = useState<'month' | 'week' | 'day' | 'year' | 'agenda'>('month');
+  const [mode, setMode] = useState<CalMode>(initialMode);
   const [slotHour, setSlotHour] = useState<number | null>(null);
   const [slotTitle, setSlotTitle] = useState('');
   const [slotDuration, setSlotDuration] = useState(30);
@@ -87,6 +95,10 @@ export const CalendarView = () => {
   };
 
   const selectedTasks = byDay.get(selected) ?? [];
+  const agendaHead = (key: string) => {
+    const diff = diffDays(key, todayKey());
+    return diff >= -1 && diff <= 2 ? relativeDay(key, lang) : allDayNames(lang)?.[new Date(key).getDay()];
+  };
 
   const weekKeys = useMemo(() => {
     const start = startOfWeek(selected, weekStart);
@@ -119,7 +131,7 @@ export const CalendarView = () => {
 
   const shiftWeek = (delta: number) => setSelected(addDays(selected, delta * 7));
 
-  const dayTasks = byDay.get(selected) ?? [];
+  const dayTasks = (byDay.get(selected) ?? []).filter((x) => !x.wontDo);
   const timedTasks = dayTasks.filter((x) => !!x.time);
   const untimedTasks = dayTasks.filter((x) => !x.time);
   const nowHour = new Date().getHours();
@@ -563,7 +575,7 @@ export const CalendarView = () => {
             <section key={key} className="agenda-day">
               <header>
                 <button className="agenda-date" onClick={() => { setSelected(key); setMode('day'); }} type="button">
-                  <strong>{relativeDay(key, lang)}</strong>
+                  <strong>{agendaHead(key)}</strong>
                   <span>{fmtDate(key, lang, false)}</span>
                 </button>
                 <span className="muted">
@@ -606,7 +618,7 @@ export const CalendarView = () => {
         </header>
         <div className="day-list">
           {selectedTasks.map((task) => (
-            <div key={task.id} className={cn('day-task', task.completed && 'is-done')}>
+            <div key={task.id} className={cn('day-task', task.completed && 'is-done', task.wontDo && 'is-wont')}>
               <button
                 className="check sm"
                 style={{ ['--check-color' as string]: PRIORITY_META[task.priority].color }}

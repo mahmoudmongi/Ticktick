@@ -58,3 +58,16 @@ test('feed events fan out across every covered day', async () => {
   assert.deepEqual([...map.keys()], ['2026-12-20', '2026-12-21', '2026-12-22']);
   assert.equal(map.get('2026-12-21')?.length, 1);
 });
+
+test('mini months start on the configured week day and cover whole weeks', () => {
+  const months = yearMonths(2026, 6);
+  assert.equal(months.length, 12);
+  for (const { weeks } of months) {
+    for (const week of weeks) {
+      assert.equal(week.length, 7);
+      assert.equal(new Date(`${week[0]}T00:00:00`).getDay(), 6);
+      assert.equal(new Date(`${week[6]}T00:00:00`).getDay(), 5);
+    }
+  }
+  assert.equal(months[11].weeks[0][0], '2026-11-28');
+});
