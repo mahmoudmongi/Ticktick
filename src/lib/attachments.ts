@@ -77,8 +77,61 @@ export const readAttachment = async (id: string): Promise<Blob | null> => {
 
 export const deleteAttachmentFile = (id: string) => run('readwrite', (store) => store.delete(id)).catch(() => undefined);
 
+export const hasLocalBytes = async (id: string) => !!(await readAttachment(id));
+
+export const cacheAttachmentBytes = async (id: string, blob: Blob) => {
+  await run('readwrite', (store) => store.put(blob, id)).catch(() => undefined);
+};
+
+/** keeps the object key readable in Drive while staying unique per attachment */
+export const attachmentDriveName = (meta: TaskAttachment) => {
+  const safe = meta.name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').slice(-80);
+  return `${ATTACHMENT_PREFIX}${meta.id}-${safe || 'file'}`;
+};
+
+/** attachments whose bytes are still only on this device */
+export const attachmentsPendingUpload = (tasks: { id: string; attachments?: TaskAttachment[] }[]) =>
+  tasks.flatMap((task) =>
+    (task.attachments ?? []).filter((meta) => !meta.driveId).map((meta) => ({ taskId: task.id, meta })),
+  );
+
+export const ATTACHMENT_PREFIX = 'maham-file-';
+
+/** Drive objects nobody references any more; old enough that a slow sync cannot be to blame */
+export const orphanAttachmentFiles = (
+  files: { id: string; name: string; modifiedTime?: string }[],
+  tasks: { attachments?: TaskAttachment[] }[],
+  now = Date.now(),
+  minAgeMs = 24 * 3600_000,
+) => {
+  const used = new Set(
+    tasks.flatMap((task) => (task.attachments ?? []).map((file) => file.driveId).filter(Boolean) as string[]),
+  );
+  return files.filter((file) => {
+    if (!file.name.startsWith(ATTACHMENT_PREFIX) || used.has(file.id)) return false;
+    const stamp = file.modifiedTime ? Date.parse(file.modifiedTime) : NaN;
+    return Number.isFinite(stamp) && now - stamp > minAgeMs;
+  });
+};
+
+let remoteLoader: ((meta: TaskAttachment) => Promise<Blob | null>) | null = null;
+
+/** wired by the sync layer: fetches the bytes from Drive when this device never had them */
+export const setAttachmentRemoteLoader = (loader: typeof remoteLoader) => {
+  remoteLoader = loader;
+};
+
+const resolveBytes = async (meta: TaskAttachment): Promise<Blob | null> => {
+  const local = await readAttachment(meta.id);
+  if (local) return local;
+  if (!remoteLoader) return null;
+  const remote = await remoteLoader(meta).catch(() => null);
+  if (remote) await cacheAttachmentBytes(meta.id, remote);
+  return remote;
+};
+
 export const openAttachment = async (meta: TaskAttachment) => {
-  const blob = await readAttachment(meta.id);
+  const blob = await resolveBytes(meta);
   if (!blob) return false;
   const url = URL.createObjectURL(blob);
   window.open(url, '_blank', 'noopener');
@@ -87,7 +140,7 @@ export const openAttachment = async (meta: TaskAttachment) => {
 };
 
 export const downloadAttachment = async (meta: TaskAttachment) => {
-  const blob = await readAttachment(meta.id);
+  const blob = await resolveBytes(meta);
   if (!blob) return false;
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

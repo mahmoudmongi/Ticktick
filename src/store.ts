@@ -9,6 +9,7 @@ import { tr, type Key } from './i18n';
 import { mergeSnapshot } from './lib/merge';
 import { uid } from './lib/utils';
 import { attachmentError, deleteAttachmentFile, saveAttachment, type AttachmentErrorKey } from './lib/attachments';
+import { forgetAttachment } from './lib/attachmentSync';
 
 export { INBOX } from './lib/constants';
 export { nextOccurrence } from './lib/recurrence';
@@ -209,6 +210,7 @@ interface State {
   deleteComment: (taskId: string, commentId: string) => void;
   attachFile: (taskId: string, file: File) => Promise<AttachmentErrorKey | null>;
   detachFile: (taskId: string, attachmentId: string) => void;
+  markAttachmentSynced: (taskId: string, attachmentId: string, driveId: string) => void;
 
   addTemplate: (input: Omit<TaskTemplate, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'>) => string;
   deleteTemplate: (id: string) => void;
@@ -444,7 +446,10 @@ export const useStore = create<State>()(
 
       destroyTask: (id) => {
         const task = get().tasks.find((t) => t.id === id);
-        task?.attachments?.forEach((file) => void deleteAttachmentFile(file.id));
+        task?.attachments?.forEach((file) => {
+          void forgetAttachment(file.driveId, get().googleClientId);
+          void deleteAttachmentFile(file.id);
+        });
         set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id), selectedTaskId: s.selectedTaskId === id ? null : s.selectedTaskId }));
       },
 
@@ -540,7 +545,10 @@ export const useStore = create<State>()(
       emptyTrash: () => {
         for (const task of get().tasks) {
           if (!task.deletedAt) continue;
-          task.attachments?.forEach((file) => void deleteAttachmentFile(file.id));
+          task.attachments?.forEach((file) => {
+            void forgetAttachment(file.driveId, get().googleClientId);
+            void deleteAttachmentFile(file.id);
+          });
         }
         set((s) => ({ tasks: s.tasks.filter((t) => !t.deletedAt) }));
       },
@@ -764,7 +772,23 @@ export const useStore = create<State>()(
         return null;
       },
 
+      markAttachmentSynced: (taskId, attachmentId, driveId) =>
+        set((s) => ({
+          tasks: s.tasks.map((task) =>
+            task.id === taskId
+              ? {
+                  ...task,
+                  attachments: (task.attachments ?? []).map((file) =>
+                    file.id === attachmentId ? { ...file, driveId, uploadedAt: Date.now() } : file,
+                  ),
+                }
+              : task,
+          ),
+        })),
+
       detachFile: (taskId, attachmentId) => {
+        const file = get().tasks.find((task) => task.id === taskId)?.attachments?.find((a) => a.id === attachmentId);
+        void forgetAttachment(file?.driveId, get().googleClientId);
         void deleteAttachmentFile(attachmentId);
         set((s) => ({
           tasks: s.tasks.map((task) =>

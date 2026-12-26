@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DriveDisabledError, driveErrorFrom } from './drive.ts';
+import { DriveDisabledError, attachmentUploadBody, driveErrorFrom } from './drive.ts';
 
 const disabledBody = JSON.stringify({
   error: {
@@ -28,4 +28,20 @@ test('server errors are not mistaken for a disabled API', () => {
   const err = driveErrorFrom(500, 'boom');
   assert.ok(!(err instanceof DriveDisabledError));
   assert.equal(err.message, 'Drive error 500: boom');
+});
+
+test('binary uploads use a multipart body that keeps the bytes intact', async () => {
+  const bytes = new Uint8Array([0, 1, 2, 250, 251, 255, 10, 13]);
+  const blob = new Blob([bytes], { type: 'application/pdf' });
+  const { boundary, body } = attachmentUploadBody('maham-file-abc-report.pdf', blob, 'application/pdf');
+  const text = await body.text();
+  assert.ok(text.includes(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8`));
+  assert.ok(text.includes('"parents":["appDataFolder"]'));
+  assert.ok(text.includes('"name":"maham-file-abc-report.pdf"'));
+  assert.ok(text.includes('Content-Type: application/pdf'));
+  assert.ok(text.endsWith(`\r\n--${boundary}--`));
+  assert.ok(body.size > blob.size, 'metadata and boundaries add weight');
+  const roundTrip = new Uint8Array(await body.arrayBuffer());
+  const tail = roundTrip.slice(roundTrip.length - bytes.length - `\r\n--${boundary}--`.length, roundTrip.length - `\r\n--${boundary}--`.length);
+  assert.deepEqual([...tail], [...bytes]);
 });

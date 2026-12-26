@@ -90,6 +90,38 @@ export const deleteFile = async (token: string, fileId: string) => {
   await check(await fetch(`${API}/${fileId}`, { method: 'DELETE', headers: headers(token) }));
 };
 
+/** multipart/related body for a binary upload: metadata part then the raw bytes */
+export const attachmentUploadBody = (name: string, blob: Blob, mimeType: string) => {
+  const boundary = `mahamfile${Math.random().toString(36).slice(2)}`;
+  const metadata = JSON.stringify({ name, parents: ['appDataFolder'] });
+  return {
+    boundary,
+    body: new Blob([
+      `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n`,
+      `--${boundary}\r\nContent-Type: ${mimeType || 'application/octet-stream'}\r\n\r\n`,
+      blob,
+      `\r\n--${boundary}--`,
+    ]),
+  };
+};
+
+export const uploadBinary = async (token: string, name: string, blob: Blob, mimeType: string): Promise<DriveFile> => {
+  const { boundary, body } = attachmentUploadBody(name, blob, mimeType);
+  const res = await check(
+    await fetch(`${UPLOAD}?uploadType=multipart&fields=id,name,size,modifiedTime`, {
+      method: 'POST',
+      headers: { ...headers(token), 'Content-Type': `multipart/related; boundary=${boundary}` },
+      body,
+    }),
+  );
+  return (await res.json()) as DriveFile;
+};
+
+export const downloadBinary = async (token: string, fileId: string): Promise<Blob> => {
+  const res = await check(await fetch(`${API}/${fileId}?alt=media`, { headers: headers(token) }));
+  return res.blob();
+};
+
 export const findMain = async (token: string) => {
   const files = await listFiles(token, `name = '${MAIN_NAME}' and trashed = false`);
   return files[0] ?? null;

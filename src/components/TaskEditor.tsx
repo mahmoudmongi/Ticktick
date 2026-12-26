@@ -20,6 +20,7 @@ import {
   FilePlus2,
   MessageSquare,
   Send,
+  Cloud,
   Paperclip,
   Download,
 } from 'lucide-react';
@@ -31,7 +32,7 @@ import { allDayNames, fmtDateLong, fromKey, todayKey } from '../lib/date';
 import { commentStamp } from '../lib/relative';
 import { REMINDER_CHOICES, reminderLabel as labelFor, taskReminders } from '../lib/reminders';
 import { withScheme } from '../lib/links';
-import { downloadAttachment, fileSizeText, openAttachment } from '../lib/attachments';
+import { downloadAttachment, fileSizeText, hasLocalBytes, openAttachment } from '../lib/attachments';
 
 const REPEATS: Recurrence[] = ['none', 'daily', 'weekdays', 'weekly', 'monthly', 'yearly', 'custom'];
 
@@ -527,13 +528,19 @@ export const TaskEditor = () => {
                 <span className="file-icon">{file.type.startsWith('image/') ? '🖼️' : '📄'}</span>
                 <div className="file-meta">
                   <strong title={file.name}>{file.name}</strong>
-                  <span>{fileSizeText(file.size)}</span>
+                  <span>
+                    {fileSizeText(file.size)}
+                    <i className={file.driveId ? 'file-cloud is-synced' : 'file-cloud'} title={t(file.driveId ? 'fileOnCloud' : 'fileLocalOnly')}>
+                      <Cloud size={11} />
+                    </i>
+                  </span>
                 </div>
                 <button
                   className="icon-btn sm"
                   type="button"
                   aria-label={t('openFile')}
                   onClick={async () => {
+                    if (file.driveId && !(await hasLocalBytes(file.id))) toast(t('fileFetching'), { tone: 'info' });
                     if (!(await openAttachment(file))) {
                       toast(t('fileMissing'), { tone: 'danger' });
                     }
@@ -546,6 +553,7 @@ export const TaskEditor = () => {
                   type="button"
                   aria-label={t('download')}
                   onClick={async () => {
+                    if (file.driveId && !(await hasLocalBytes(file.id))) toast(t('fileFetching'), { tone: 'info' });
                     if (!(await downloadAttachment(file))) toast(t('fileMissing'), { tone: 'danger' });
                   }}
                 >

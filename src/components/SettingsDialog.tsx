@@ -582,6 +582,7 @@ export const SettingsDialog = ({
                   />
                 </label>
                 <p className="set-hint">{t('clientIdHelp')}</p>
+                <p className="set-hint">{t('filesSyncHint')}</p>
                 <div className="origin-row">
                   <div>
                     <span className="field-label">{t('originLabel')}</span>

@@ -1978,3 +1978,6 @@ input, select, textarea { font: inherit; color: inherit; }
   color: color-mix(in srgb, var(--hc, var(--accent)) 75%, var(--ink));
 }
 .habit-heat-grid .heat-cell.is-frozen { outline: 1px dashed color-mix(in srgb, var(--hc, var(--accent)) 60%, var(--line)); outline-offset: -1px; }
+
+.file-cloud { display: inline-flex; margin-inline-start: 6px; color: var(--ink-3); vertical-align: -1px; }
+.file-cloud.is-synced { color: var(--accent); }

@@ -1,11 +1,51 @@
 import { AuthError, DriveDisabledError, readMain, writeDailyBackup, writeMain } from './drive';
 import { ensureToken } from './google';
 import { STORE_KEY, useStore } from '../store';
+import { attachmentsPendingUpload, readAttachment, setAttachmentRemoteLoader } from './attachments';
+import { downloadAttachmentBytes, pruneOrphanFiles, uploadAttachment } from './attachmentSync';
 
 let busy = false;
 let suspendUntil = 0;
 let timer: number | null = null;
 let started = false;
+
+/** uploads attachment bytes that still live only on this device; returns how many went up */
+export const uploadPendingAttachments = async (token: string): Promise<number> => {
+  const pending = attachmentsPendingUpload(useStore.getState().tasks);
+  let done = 0;
+  for (const { taskId, meta } of pending) {
+    const blob = await readAttachment(meta.id);
+    if (!blob) continue;
+    try {
+      const driveId = await uploadAttachment(token, meta, blob);
+      useStore.getState().markAttachmentSynced(taskId, meta.id, driveId);
+      done++;
+    } catch {
+      // offline or quota: the file stays pending and the next sync retries it
+    }
+  }
+  return done;
+};
+
+const PRUNE_KEY = 'maham-attachments-pruned';
+
+const pruneAttachmentsOnceADay = async (token: string) => {
+  try {
+    if (Date.now() - Number(localStorage.getItem(PRUNE_KEY) ?? 0) < 86_400_000) return 0;
+  } catch {
+    return 0;
+  }
+  const removed = await pruneOrphanFiles(token, useStore.getState().tasks);
+  localStorage.setItem(PRUNE_KEY, String(Date.now()));
+  return removed;
+};
+
+setAttachmentRemoteLoader(async (meta) => {
+  const clientId = useStore.getState().googleClientId;
+  if (!clientId || !meta.driveId) return null;
+  const token = await ensureToken(clientId);
+  return downloadAttachmentBytes(meta, token.accessToken);
+});
 
 const stats = () => {
   const s = useStore.getState();
@@ -31,6 +71,8 @@ export const syncNow = async (): Promise<void> => {
     }
     const merged = useStore.getState().snapshot();
     await writeMain(token.accessToken, merged);
+    await uploadPendingAttachments(token.accessToken).catch(() => 0);
+    await pruneAttachmentsOnceADay(token.accessToken).catch(() => 0);
     await writeDailyBackup(token.accessToken, merged).catch(() => undefined);
     useStore.getState().setSyncMeta({
       syncState: 'ok',

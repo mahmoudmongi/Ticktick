@@ -198,6 +198,9 @@ export interface TaskAttachment {
   type: string;
   size: number;
   addedAt: number;
+  /** Drive file id once the bytes are uploaded; other devices fetch them on demand */
+  driveId?: string;
+  uploadedAt?: number;
 }
 
 export interface TaskComment {
