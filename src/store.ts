@@ -343,7 +343,23 @@ const initial = () => ({
   syncError: null,
 });
 
-export const STORE_KEY = 'maham-store-v1';
+import { sanitizeSaved } from './lib/rehydrate';
+import { STORE_KEY } from './lib/rescue';
+
+export { STORE_KEY };
+
+/** Declared before the store: rehydration calls the merge during module evaluation. */
+const LIST_KEYS = [
+  'tasks',
+  'projects',
+  'habits',
+  'sessions',
+  'filters',
+  'countdowns',
+  'notes',
+  'noteFolders',
+  'templates',
+];
 
 export const useStore = create<State>()(
   persist(
@@ -1003,6 +1019,14 @@ export const useStore = create<State>()(
         autoSync: s.autoSync,
         lastBackupAt: s.lastBackupAt,
       }),
+      // A partially written or hand-edited store used to take the whole app down with it,
+      // so anything shaped wrongly falls back to the defaults instead of reaching a view.
+      merge: (persisted, current) =>
+        sanitizeSaved(
+          persisted as Record<string, unknown>,
+          current as unknown as Record<string, unknown>,
+          LIST_KEYS,
+        ) as unknown as State,
     },
   ),
 );
