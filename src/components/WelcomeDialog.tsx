@@ -3,6 +3,7 @@ import { CalendarDays, CloudUpload, FileSpreadsheet, ListChecks, RefreshCw, Shie
 import { useStore, useT } from '../store';
 import { connectGoogle } from '../lib/sync';
 import { activeClientId } from '../lib/config';
+import { authErrorKey } from '../lib/errorText';
 import { Modal } from './ui';
 
 /** First-run screen for visitors: sign in with one tap, stay local, or import TickTick. */
@@ -27,8 +28,9 @@ export const WelcomeDialog = () => {
       await connectGoogle();
       toast(t('syncedToast'), { tone: 'success' });
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'error';
-      if (message !== 'auth' && message !== 'popup_closed') toast(message, { tone: 'danger' });
+      const code = err instanceof Error ? err.message : 'error';
+      const key = authErrorKey(code);
+      if (key) toast(t(key), { tone: 'danger' });
     } finally {
       setBusy(null);
       close();

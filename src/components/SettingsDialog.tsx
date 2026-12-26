@@ -25,6 +25,7 @@ import { ensureToken, forgetToken } from '../lib/google';
 import { listBackups, restoreBackup, type DriveFile } from '../lib/drive';
 import { downloadFile } from '../lib/utils';
 import { toTickTickCsv } from '../lib/exportCsv';
+import { authErrorKey } from '../lib/errorText';
 import { cn } from '../lib/utils';
 import { ConfirmDialog, Modal, Segmented } from './ui';
 import { todayKey } from '../lib/date';
@@ -180,8 +181,9 @@ export const SettingsDialog = ({
       toast(t('syncedToast'), { tone: 'success' });
       await refreshBackups(id);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'error';
-      setError(message === 'no-client-id' ? t('googleNotConfigured') : message);
+      const code = err instanceof Error ? err.message : 'error';
+      const key = authErrorKey(code);
+      setError(key ? t(key) : code);
     } finally {
       setBusy(false);
     }
