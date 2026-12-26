@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { groupTasks, selectViewTasks } from './select.ts';
-import { addDays } from './date.ts';
+import { addDays, todayKey } from './date.ts';
 
-const today = '2026-12-25';
+// computed per run: the buckets are relative to the real current day
+const today = () => todayKey();
 const task = (id: string, extra: Record<string, unknown> = {}) =>
   ({
     id,
@@ -50,10 +51,10 @@ test('groups by priority with the highest bucket first', () => {
 
 test('groups by due date buckets', () => {
   const tasks = [
-    task('late', { due: addDays(today, -2) }),
-    task('now', { due: today }),
-    task('soon', { due: addDays(today, 3) }),
-    task('far', { due: addDays(today, 20) }),
+    task('late', { due: addDays(today(), -2) }),
+    task('now', { due: today() }),
+    task('soon', { due: addDays(today(), 3) }),
+    task('far', { due: addDays(today(), 20) }),
     task('none'),
   ];
   const groups = groupTasks(tasks, view, 'en', 'manual', 'due');
