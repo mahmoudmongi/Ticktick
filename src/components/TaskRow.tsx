@@ -1,4 +1,4 @@
-import type { DragEvent } from 'react';
+import { useState, type DragEvent } from 'react';
 import {
   AlignLeft,
   Ban,
@@ -65,6 +65,7 @@ export const TaskRow = ({
   const restoreTask = useStore((s) => s.restoreTask);
   const destroyTask = useStore((s) => s.destroyTask);
   const toast = useStore((s) => s.toast);
+  const [flash, setFlash] = useState(false);
 
   const done = task.subtasks.filter((s) => s.done).length;
   const total = task.subtasks.length;
@@ -84,7 +85,7 @@ export const TaskRow = ({
     <div
       className={cn(
         'task-row',
-        task.completed && 'is-done',
+        (task.completed || flash) && 'is-done',
         task.wontDo && 'is-wont',
         overdue && 'is-overdue',
         trashMode && 'is-trash',
@@ -117,7 +118,14 @@ export const TaskRow = ({
           style={{ ['--check-color' as string]: meta.color }}
           onClick={(e) => {
             e.stopPropagation();
-            if (!trashMode) toggleTask(task.id);
+            if (trashMode || flash) return;
+            if (task.completed) {
+              toggleTask(task.id);
+              return;
+            }
+            // The row is removed as soon as the store flips, so the tick is shown first.
+            setFlash(true);
+            window.setTimeout(() => toggleTask(task.id), 420);
           }}
           aria-label={task.completed ? t('markIncomplete') : t('markComplete')}
           type="button"

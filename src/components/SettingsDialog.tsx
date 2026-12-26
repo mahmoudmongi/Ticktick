@@ -13,6 +13,8 @@ import {
   Keyboard,
   LogOut,
   NotebookPen,
+  SlidersHorizontal,
+  Timer,
   Plus,
   RefreshCw,
   Share2,
@@ -38,6 +40,16 @@ import { useInstall } from '../hooks/useInstall';
 import { promptInstall } from '../lib/pwa';
 import { buildSharePayload, encodeShare, shareUrl } from '../lib/share';
 import { buildIcs } from '../lib/icsBuild';
+
+const SETTINGS_TABS = [
+  { key: 'general', icon: SlidersHorizontal, label: 'generalTab' },
+  { key: 'focus', icon: Timer, label: 'pomodoro' },
+  { key: 'notifications', icon: Bell, label: 'notifications' },
+  { key: 'calendars', icon: CalendarDays, label: 'feedsTitle' },
+  { key: 'sync', icon: CloudUpload, label: 'syncTitle' },
+  { key: 'data', icon: HardDriveDownload, label: 'dataTitle' },
+  { key: 'app', icon: Download, label: 'appTitle' },
+] as const;
 
 export const SettingsDialog = ({
   open,
@@ -149,6 +161,27 @@ export const SettingsDialog = ({
   };
   const { available, installed } = useInstall();
   const origin = window.location.origin;
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [activeTab, setActiveTab] = useState<string>('general');
+
+  const jumpTo = (key: string) => {
+    const scroller = scrollRef.current;
+    const target = scroller?.querySelector<HTMLElement>(`[data-key="${key}"]`);
+    if (!scroller || !target) return;
+    scroller.scrollTo({ top: target.offsetTop - scroller.offsetTop - 4, behavior: 'smooth' });
+    setActiveTab(key);
+  };
+
+  const onScroll = () => {
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    const top = scroller.scrollTop + 48;
+    let current = 'general';
+    for (const section of scroller.querySelectorAll<HTMLElement>('[data-key]')) {
+      if (section.offsetTop - scroller.offsetTop <= top) current = section.dataset.key ?? current;
+    }
+    setActiveTab(current);
+  };
 
   useEffect(() => {
     if (!open || !focus) return;
@@ -393,10 +426,24 @@ const copyCode = async (value: string) => {
 
   return (
     <>
-      <Modal open={open} onClose={onClose} width={640} className="settings">
+      <Modal open={open} onClose={onClose} width={760} className="settings">
         <h2 className="modal-title">{t('settingsTitle')}</h2>
-        <div className="settings-scroll">
-          <section className="set-section">
+        <div className="settings-shell">
+          <nav className="settings-tabs" aria-label={t('settingsTitle')}>
+            {SETTINGS_TABS.map(({ key, icon: Icon, label }) => (
+              <button
+                key={key}
+                className={cn('settings-tab', activeTab === key && 'is-active')}
+                type="button"
+                onClick={() => jumpTo(key)}
+              >
+                <Icon size={15} />
+                <span>{t(label)}</span>
+              </button>
+            ))}
+          </nav>
+          <div className="settings-scroll" ref={scrollRef} onScroll={onScroll}>
+          <section className="set-section" data-key="general">
             <h3>{t('language')}</h3>
             <Segmented
               value={lang}
@@ -408,7 +455,7 @@ const copyCode = async (value: string) => {
             />
           </section>
 
-          <section className="set-section">
+          <section className="set-section" data-key="general">
             <h3>{t('theme')}</h3>
             <Segmented
               value={theme}
@@ -433,7 +480,7 @@ const copyCode = async (value: string) => {
             </div>
           </section>
 
-          <section className="set-section">
+          <section className="set-section" data-key="general">
             <h3>{t('textSize')}</h3>
             <Segmented
               value={String(settings.scale ?? 1)}
@@ -455,7 +502,7 @@ const copyCode = async (value: string) => {
             </label>
           </section>
 
-          <section className="set-section">
+          <section className="set-section" data-key="general">
             <h3>{t('weekStart')}</h3>
             <Segmented
               value={String(settings.weekStart)}
@@ -467,7 +514,7 @@ const copyCode = async (value: string) => {
             />
           </section>
 
-          <section className="set-section">
+          <section className="set-section" data-key="focus">
             <h3>{t('pomodoro')}</h3>
             <div className="set-grid">
               <label className="field">
@@ -671,7 +718,7 @@ const copyCode = async (value: string) => {
             {feedError && <p className="set-error">{feedError}</p>}
           </section>
 
-          <section className="set-section sync-section">
+          <section className="set-section sync-section" data-key="sync">
             <h3>
               {t('syncTitle')} <span className={cn('dot', syncState === 'ok' && 'ok', syncState === 'error' && 'err', syncState === 'syncing' && 'pulse')} />
             </h3>
@@ -998,7 +1045,7 @@ const copyCode = async (value: string) => {
             <p className="set-hint">{t('deviceLabel')}: <code dir="ltr">{useStore.getState().deviceId.slice(0, 8)}</code></p>
           </section>
 
-          <section className="set-section app-section">
+          <section className="set-section app-section" data-key="app">
             <h3>{t('appTitle')}</h3>
             {installed ? (
               <p className="set-note">{t('installedNote')}</p>
@@ -1014,7 +1061,7 @@ const copyCode = async (value: string) => {
             )}
           </section>
 
-          <section className="set-section">
+          <section className="set-section" data-key="app">
             <button className="btn btn-ghost sm" onClick={onOpenShortcuts} type="button">
               <Keyboard size={14} /> {t('shortcutsTitle')}
             </button>
@@ -1028,6 +1075,7 @@ const copyCode = async (value: string) => {
               </a>
             </p>
           </section>
+          </div>
         </div>
       </Modal>
 

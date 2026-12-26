@@ -2,6 +2,9 @@ import { useMemo, useState } from 'react';
 import {
   AlignHorizontalDistributeCenter,
   Ban,
+  ArrowUpRight,
+  ChevronDown,
+  ChevronLeft,
   PanelLeftClose,
   BarChart3,
   CalendarClock,
@@ -56,6 +59,11 @@ export const Sidebar = ({ open, onClose, onToggleSidebar, onOpenSettings, onOpen
   const googleEmail = useStore((s) => s.googleEmail);
   const syncState = useStore((s) => s.syncState);
 
+  const collapsed = useStore((s) => s.settings.collapsedSections ?? []);
+  const updateSettings = useStore((s) => s.updateSettings);
+  const isCollapsed = (key: string) => collapsed.includes(key);
+  const toggleSection = (key: string) =>
+    updateSettings({ collapsedSections: isCollapsed(key) ? collapsed.filter((k) => k !== key) : [...collapsed, key] });
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
   const [color, setColor] = useState(PROJECT_COLORS[0]);
@@ -193,9 +201,13 @@ export const Sidebar = ({ open, onClose, onToggleSidebar, onOpenSettings, onOpen
         )}
       </div>
 
-      <div className="section">
+      <div className={cn('section', isCollapsed('projects') && 'is-collapsed')}>
         <div className="section-head">
-          <span>{t('projects')}</span>
+          <button className="section-toggle" type="button" onClick={() => toggleSection('projects')} aria-expanded={!isCollapsed('projects')}>
+            {isCollapsed('projects') ? <ChevronLeft size={13} /> : <ChevronDown size={13} />}
+            <span>{t('projects')}</span>
+            <em>{activeProjects.length}</em>
+          </button>
           <button className="icon-btn" onClick={() => setCreating(true)} aria-label={t('addProject')} type="button">
             <Plus size={15} />
           </button>
@@ -280,9 +292,16 @@ export const Sidebar = ({ open, onClose, onToggleSidebar, onOpenSettings, onOpen
       </div>
 
       {tags.length > 0 && (
-        <div className="section">
+        <div className={cn('section', isCollapsed('tags') && 'is-collapsed')}>
           <div className="section-head">
-            <span>{t('tags')}</span>
+            <button className="section-toggle" type="button" onClick={() => toggleSection('tags')} aria-expanded={!isCollapsed('tags')}>
+              {isCollapsed('tags') ? <ChevronLeft size={13} /> : <ChevronDown size={13} />}
+              <span>{t('tags')}</span>
+              <em>{tags.length}</em>
+            </button>
+            <button className="icon-btn" onClick={() => go({ type: 'smart', id: 'tags' })} aria-label={t('tagsTitle')} type="button">
+              <ArrowUpRight size={14} />
+            </button>
           </div>
           <div className="section-body tags">
             {tags.map(([tag, count]) => (
@@ -300,9 +319,13 @@ export const Sidebar = ({ open, onClose, onToggleSidebar, onOpenSettings, onOpen
         </div>
       )}
 
-      <div className="section">
+      <div className={cn('section', isCollapsed('filters') && 'is-collapsed')}>
         <div className="section-head">
-          <span>{t('filters')}</span>
+          <button className="section-toggle" type="button" onClick={() => toggleSection('filters')} aria-expanded={!isCollapsed('filters')}>
+            {isCollapsed('filters') ? <ChevronLeft size={13} /> : <ChevronDown size={13} />}
+            <span>{t('filters')}</span>
+            <em>{activeFilters.length}</em>
+          </button>
           <button
             className="icon-btn"
             onClick={() => {

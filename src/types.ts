@@ -186,6 +186,8 @@ export interface Settings {
   onboarded?: boolean;
   /** account-free sync: the code is the key to a copy stored by the Worker */
   syncCode?: string;
+  /** sidebar blocks the user folded away: projects, tags, filters */
+  collapsedSections?: string[];
 }
 
 export interface CalendarFeed {
@@ -283,7 +285,8 @@ export type SmartId =
   | 'stats'
   | 'timeline'
   | 'countdown'
-  | 'notes';
+  | 'notes'
+  | 'tags';
 
 export type View =
   | { type: 'smart'; id: SmartId }

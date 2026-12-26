@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDownUp, CheckCircle2, Columns3, CheckSquare, FilePlus2, Layers, Rows3, Sparkles, Trash2, X } from 'lucide-react';
+import { ArrowDownUp, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Columns3, CheckSquare, FilePlus2, Layers, Plus, Rows3, Sparkles, Trash2, X } from 'lucide-react';
 import { useStore, useT } from '../store';
 import type { Priority, Settings, View } from '../types';
 import { groupTasks, live, selectViewCompleted, selectViewTasks } from '../lib/select';
@@ -10,6 +10,8 @@ import { cn, PRIORITY_META } from '../lib/utils';
 import { TaskRow } from './TaskRow';
 import { ColumnBoard } from './ColumnBoard';
 import { addDays, todayKey } from '../lib/date';
+import { parseInput } from '../lib/nlp';
+import { INBOX } from '../lib/constants';
 
 const SORT_LABELS = {
   manual: 'sortManual',
@@ -68,7 +70,40 @@ export const TaskListView = ({ view, query }: { view: View; query: string }) => 
   );
   const flat = useMemo(() => groups.flatMap((g) => g.tasks), [groups]);
   const [focusIdx, setFocusIdx] = useState(-1);
+  const aliveProjects = useMemo(() => live(projects), [projects]);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [folded, setFolded] = useState<Set<string>>(new Set());
+  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState('');
+  const addTask = useStore((s) => s.addTask);
+  const lang = useStore((s) => s.settings.lang);
+  const parsedDraft = useMemo(() => parseInput(draft, aliveProjects), [draft, aliveProjects]);
+  const defaultProject = view.type === 'project' ? view.id : INBOX;
+  const submitDraft = (keepOpen: boolean) => {
+    const result = parseInput(draft, aliveProjects);
+    if (!result.title.trim()) {
+      setAdding(keepOpen);
+      setDraft('');
+      return;
+    }
+    addTask({
+      title: result.title,
+      due: result.due ?? (view.type === 'smart' && view.id === 'today' ? todayKey() : null),
+      time: result.time,
+      priority: result.priority,
+      tags: result.tags,
+      recurrence: result.recurrence,
+      projectId: result.projectId ?? defaultProject,
+    });
+    setDraft('');
+  };
+  const fold = (id: string) =>
+    setFolded((cur) => {
+      const next = new Set(cur);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   const [tplOpen, setTplOpen] = useState(false);
   const toggleExpand = (id: string) =>
     setExpanded((cur) => {
@@ -140,7 +175,6 @@ export const TaskListView = ({ view, query }: { view: View; query: string }) => 
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [flat, focusIdx, selectMode, selectTask, toggleTask]);
-  const aliveProjects = live(projects);
   const projectMap = useMemo(() => new Map(aliveProjects.map((p) => [p.id, p])), [aliveProjects]);
   const showProject =
     view.type === 'tag' ||
@@ -304,18 +338,77 @@ export const TaskListView = ({ view, query }: { view: View; query: string }) => 
 
       {columnMode && <ColumnBoard view={view} tasks={filtered} />}
 
+      {!columnMode && !isTrash && (
+        <div className={cn('add-inline', adding && 'is-open')}>
+          {adding ? (
+            <>
+              <Plus size={16} className="add-inline-icon" aria-hidden />
+              <input
+                autoFocus
+                value={draft}
+                placeholder={t('quickPlaceholder')}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') submitDraft(true);
+                  if (e.key === 'Escape') {
+                    setDraft('');
+                    setAdding(false);
+                  }
+                }}
+                onBlur={() => {
+                  if (!draft.trim()) setAdding(false);
+                }}
+              />
+              {draft.trim() && (
+                <button className="btn btn-primary sm" type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => submitDraft(true)}>
+                  {t('add')}
+                </button>
+              )}
+              <button className="icon-btn sm" type="button" aria-label={t('cancel')} onMouseDown={(e) => e.preventDefault()} onClick={() => { setDraft(''); setAdding(false); }}>
+                <X size={14} />
+              </button>
+            </>
+          ) : (
+            <button className="add-inline-trigger" type="button" onClick={() => setAdding(true)}>
+              <Plus size={15} /> {t('addTaskInline')}
+            </button>
+          )}
+          {adding && draft.trim() && (parsedDraft.due || parsedDraft.time || parsedDraft.priority > 0 || parsedDraft.tags.length > 0) && (
+            <span className="add-inline-preview">
+              {parsedDraft.due && <span>{parsedDraft.due}</span>}
+              {parsedDraft.time && <span>{parsedDraft.time}</span>}
+              {parsedDraft.tags.map((tag) => (
+                <span key={tag}>#{tag}</span>
+              ))}
+            </span>
+          )}
+        </div>
+      )}
+
       {!columnMode && groups.map((grp) => (
         <section key={grp.id} className="group">
           {grp.label && (
-            <header className="group-head">
+            <button
+              className="group-head"
+              type="button"
+              onClick={() => fold(grp.id)}
+              aria-expanded={!folded.has(grp.id)}
+            >
+              {lang === 'ar' ? (
+                folded.has(grp.id) ? <ChevronLeft size={14} className="group-caret" /> : <ChevronDown size={14} className="group-caret" />
+              ) : folded.has(grp.id) ? (
+                <ChevronRight size={14} className="group-caret" />
+              ) : (
+                <ChevronDown size={14} className="group-caret" />
+              )}
               <span className={cn('group-label', grp.tone === 'danger' && 'danger', grp.tone === 'muted' && 'muted')}>
                 {grp.label}
               </span>
               <span className="group-count">{grp.tasks.length}</span>
               <span className="group-line" />
-            </header>
+            </button>
           )}
-          <div className="rows">
+          <div className={cn('rows', folded.has(grp.id) && 'is-folded')}>
             {grp.tasks.map((task, i) => (
               <div
                 key={task.id}

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useStore, useT } from '../store';
 import { cn, PRIORITY_META } from '../lib/utils';
@@ -18,7 +18,43 @@ export const TimelineView = () => {
   const updateTask = useStore((s) => s.updateTask);
   const [offset, setOffset] = useState(0);
   const [hoverDay, setHoverDay] = useState<string | null>(null);
-  const dragged = useRef<string | null>(null);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const drag = useRef<{ id: string; x: number; y: number; active: boolean } | null>(null);
+
+  // Native drag events never fired reliably inside the horizontal scroller (and not at all
+  // on touch), so the cards are dragged with pointer events instead.
+  useEffect(() => {
+    const dayUnder = (x: number, y: number) =>
+      document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-tl-day]')?.dataset.tlDay ?? null;
+    const move = (event: PointerEvent) => {
+      const current = drag.current;
+      if (!current) return;
+      if (!current.active && Math.hypot(event.clientX - current.x, event.clientY - current.y) < 6) return;
+      if (!current.active) {
+        current.active = true;
+        setDragId(current.id);
+      }
+      event.preventDefault();
+      setHoverDay(dayUnder(event.clientX, event.clientY));
+    };
+    const end = (event: PointerEvent) => {
+      const current = drag.current;
+      drag.current = null;
+      setDragId(null);
+      setHoverDay(null);
+      if (!current?.active) return;
+      const target = dayUnder(event.clientX, event.clientY);
+      if (target) moveTo(current.id, target);
+    };
+    window.addEventListener('pointermove', move, { passive: false });
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+    };
+  }, [tasks]);
 
   const dayDelta = (from: string, to: string) => {
     const ms = new Date(to).getTime() - new Date(from).getTime();
@@ -84,20 +120,8 @@ export const TimelineView = () => {
           return (
             <section
               key={key}
+              data-tl-day={key}
               className={cn('timeline-col', key === today && 'is-today', hoverDay === key && 'is-drop')}
-              onDragOver={(e) => {
-                if (!dragged.current) return;
-                e.preventDefault();
-                setHoverDay(key);
-              }}
-              onDragLeave={() => setHoverDay((cur) => (cur === key ? null : cur))}
-              onDrop={(e) => {
-                e.preventDefault();
-                const id = dragged.current;
-                dragged.current = null;
-                setHoverDay(null);
-                if (id) moveTo(id, key);
-              }}
             >
               <header>
                 <span className="tl-weekday">{dayName(day.getDay(), lang, true)}</span>
@@ -112,15 +136,12 @@ export const TimelineView = () => {
                   return (
                     <div
                       key={task.id}
-                      className={cn('tl-card', starts && 'is-start', ends && 'is-end')}
+                      className={cn('tl-card', starts && 'is-start', ends && 'is-end', dragId === task.id && 'is-dragging')}
                       style={{ ['--pc' as string]: project?.color ?? PRIORITY_META[task.priority].color }}
-                      draggable
-                      onDragStart={() => {
-                        dragged.current = task.id;
-                      }}
-                      onDragEnd={() => {
-                        dragged.current = null;
-                        setHoverDay(null);
+                      onPointerDown={(event) => {
+                        if ((event.target as HTMLElement).closest('button')) return;
+                        if (event.pointerType === 'mouse' && event.button !== 0) return;
+                        drag.current = { id: task.id, x: event.clientX, y: event.clientY, active: false };
                       }}
                     >
                       <button className="tl-title" onClick={() => selectTask(task.id)} type="button">

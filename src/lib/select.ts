@@ -98,6 +98,22 @@ export const groupTasks = (
 
   if (view.type === 'smart' && (view.id === 'inbox' || view.id === 'all' || view.id === 'today' || view.id === 'next7') ||
       view.type === 'project' || view.type === 'tag') {
+    // the whole point of "next 7 days" is seeing one section per day
+    if (group === 'none' && view.type === 'smart' && view.id === 'next7') {
+      const map = new Map<string, Task[]>();
+      for (const task of tasks) {
+        const key = task.due ?? 'none';
+        map.set(key, [...(map.get(key) ?? []), task]);
+      }
+      return [...map.entries()]
+        .sort((a, b) => (a[0] === 'none' ? 1 : b[0] === 'none' ? -1 : a[0].localeCompare(b[0])))
+        .map(([key, items]) => ({
+          id: `day:${key}`,
+          label: key === 'none' ? (lang === 'ar' ? 'بلا تاريخ' : 'No date') : relativeDay(key, lang),
+          tone: key === todayKey() ? undefined : ('muted' as const),
+          tasks: items.sort(cmp),
+        }));
+    }
     if (group === 'priority') {
       const labels = lang === 'ar'
         ? ['بلا أولوية', 'منخفضة', 'متوسطة', 'عالية']
