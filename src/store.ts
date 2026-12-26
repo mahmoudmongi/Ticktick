@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { FocusSession, Habit, Project, SavedFilter, Settings, Snapshot, Task, TaskTemplate, Toast, View } from './types';
+import type {
+  Countdown, FocusSession, Habit, Project, SavedFilter, Settings, Snapshot, Task, TaskTemplate, Toast, View } from './types';
 import { addDays, todayKey } from './lib/date';
 import { tr, type Key } from './i18n';
 import { mergeSnapshot } from './lib/merge';
@@ -146,6 +147,7 @@ interface State {
   habits: Habit[];
   sessions: FocusSession[];
   filters: SavedFilter[];
+  countdowns: Countdown[];
   templates: TaskTemplate[];
   settings: Settings;
   view: View;
@@ -182,6 +184,9 @@ interface State {
   addFilter: (input: Omit<SavedFilter, 'id' | 'updatedAt' | 'deletedAt' | 'createdAt'>) => string;
   updateFilter: (id: string, patch: Partial<SavedFilter>) => void;
   deleteFilter: (id: string) => void;
+  addCountdown: (input: Omit<Countdown, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'>) => string;
+  updateCountdown: (id: string, patch: Partial<Countdown>) => void;
+  deleteCountdown: (id: string) => void;
 
   addTemplate: (input: Omit<TaskTemplate, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'>) => string;
   deleteTemplate: (id: string) => void;
@@ -212,12 +217,25 @@ interface State {
   resetAll: () => void;
 }
 
+const seedCountdowns = (t: string): Countdown[] => {
+  const ts = Date.now();
+  const mk = (id: string, title: string, date: string, color: string, yearly: boolean): Countdown => ({
+    id, title, date, color, yearly, createdAt: ts, updatedAt: ts, deletedAt: null,
+  });
+  return [
+    mk('cd_launch', 'إطلاق النسخة الجديدة', addDays(t, 12), '#2D50E6', false),
+    mk('cd_birthday', 'عيد ميلاد ماما', addDays(t, 26), '#8E4EC6', true),
+    mk('cd_trip', 'رحلة الساحل', addDays(t, 48), '#12A594', false),
+  ];
+};
+
 const initial = () => ({
   tasks: seedTasks(),
   projects: seedProjects,
   habits: seedHabits(),
   sessions: [] as FocusSession[],
   filters: [] as SavedFilter[],
+  countdowns: seedCountdowns(todayKey()),
   templates: [] as TaskTemplate[],
   settings: defaultSettings,
   view: { type: 'smart', id: 'today' } as View,
@@ -487,6 +505,25 @@ export const useStore = create<State>()(
         }));
       },
 
+      addCountdown: (input) => {
+        const ts = now();
+        const id = uid();
+        set((s) => ({ countdowns: [...s.countdowns, { ...input, id, createdAt: ts, updatedAt: ts, deletedAt: null }] }));
+        return id;
+      },
+
+      updateCountdown: (id, patch) =>
+        set((s) => ({
+          countdowns: s.countdowns.map((c) => (c.id === id ? { ...c, ...patch, updatedAt: now() } : c)),
+        })),
+
+      deleteCountdown: (id) => {
+        const ts = now();
+        set((s) => ({
+          countdowns: s.countdowns.map((c) => (c.id === id ? { ...c, deletedAt: ts, updatedAt: ts } : c)),
+        }));
+      },
+
       addHabit: (name, color, icon, target, reminderTime = null, perDay = 1) => {
         const id = uid();
         set((s) => ({
@@ -583,6 +620,7 @@ export const useStore = create<State>()(
           habits: s.habits,
           sessions: s.sessions.slice(-2000),
           filters: s.filters,
+          countdowns: s.countdowns,
           templates: s.templates,
         };
       },
@@ -594,6 +632,7 @@ export const useStore = create<State>()(
           habits: [],
           sessions: [],
           filters: [],
+          countdowns: [],
           templates: [],
           view: { type: 'smart', id: 'inbox' },
           selectedTaskId: null,
@@ -609,6 +648,7 @@ export const useStore = create<State>()(
         habits: s.habits,
         sessions: s.sessions,
         filters: s.filters,
+        countdowns: s.countdowns,
         templates: s.templates,
         settings: s.settings,
         view: s.view,

@@ -149,6 +149,17 @@ export interface SavedFilter extends Syncable {
   createdAt: number;
 }
 
+export interface Countdown extends Syncable {
+  id: string;
+  title: string;
+  /** dateKey of the event */
+  date: string;
+  color: string;
+  /** repeat the event every year (birthdays, anniversaries) */
+  yearly: boolean;
+  createdAt: number;
+}
+
 export type SmartId =
   | 'inbox'
   | 'today'
@@ -162,7 +173,8 @@ export type SmartId =
   | 'focus'
   | 'habits'
   | 'stats'
-  | 'timeline';
+  | 'timeline'
+  | 'countdown';
 
 export type View =
   | { type: 'smart'; id: SmartId }
@@ -180,6 +192,7 @@ export interface Snapshot {
   habits: Habit[];
   sessions: FocusSession[];
   filters?: SavedFilter[];
+  countdowns?: Countdown[];
 }
 
 export interface Toast {

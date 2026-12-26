@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   AlignHorizontalDistributeCenter,
   BarChart3,
+  CalendarClock,
   CalendarDays,
   CheckCircle2,
   Grid2x2,
@@ -160,6 +161,9 @@ export const Sidebar = ({ open, onClose, onOpenSettings, onOpenSync }: Props) =>
         )}
         {navItem('habits', t('habits'), <Repeat size={17} />, undefined, isActive('smart', 'habits'), () =>
           go({ type: 'smart', id: 'habits' }),
+        )}
+        {navItem('countdown', t('cdTitle'), <CalendarClock size={17} />, undefined, isActive('smart', 'countdown'), () =>
+          go({ type: 'smart', id: 'countdown' }),
         )}
         {navItem('timeline', t('timeline'), <AlignHorizontalDistributeCenter size={17} />, undefined, isActive('smart', 'timeline'), () =>
           go({ type: 'smart', id: 'timeline' }),
