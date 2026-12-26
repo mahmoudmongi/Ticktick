@@ -178,3 +178,27 @@ test('a snoozed notification is re-queued for later on the same device', async (
   const unknown = await call('snooze', { endpoint: 'https://push.test/nope', item, minutes: 30 });
   assert.equal(unknown.status, 404);
 });
+
+test('the ics proxy rejects bad input and parses a real feed', async () => {
+  const env = { ASSETS: { fetch: () => new Response('asset') } } as never;
+  const call = (query: string) => worker.fetch(new Request(`https://app.test/api/ics${query}`), env);
+
+  assert.equal((await call('')).status, 400);
+  assert.equal((await call('?url=not-a-url')).status, 400);
+  assert.equal((await call('?url=ftp://example.com/x.ics')).status, 400);
+
+  const original = globalThis.fetch;
+  globalThis.fetch = (async () =>
+    new Response(
+      ['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'SUMMARY:عيد ميلاد', 'DTSTART;VALUE=DATE:20270101', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'),
+      { status: 200 },
+    )) as typeof fetch;
+  try {
+    const response = await call('?url=https://example.com/cal.ics');
+    assert.equal(response.status, 200);
+    const body = (await response.json()) as { events: { title: string; start: string }[] };
+    assert.deepEqual(body.events.map((e) => [e.title, e.start]), [['عيد ميلاد', '2027-01-01']]);
+  } finally {
+    globalThis.fetch = original;
+  }
+});

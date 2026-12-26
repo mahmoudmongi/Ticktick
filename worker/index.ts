@@ -1,3 +1,5 @@
+import { parseIcs } from '../src/lib/ics.ts';
+
 interface Env {
   ASSETS: { fetch: (request: Request) => Promise<Response> };
   PUSH: KVNamespace;
@@ -14,6 +16,10 @@ interface PushItem {
   url: string;
   kind?: 'task' | 'habit' | 'digest';
   ref?: string;
+  /** minutes between re-notifications for a constant reminder */
+  repeat?: number;
+  /** stop repeating after this timestamp */
+  until?: number;
 }
 
 interface Subscription {
@@ -260,11 +266,42 @@ const handleApi = async (request: Request, env: Env, url: URL) => {
   return json({ error: 'not-found' }, 404);
 };
 
+/** proxy + parse an external .ics feed so the app can subscribe to it without CORS */
+const handleFeed = async (url: URL): Promise<Response> => {
+  const target = url.searchParams.get('url');
+  if (!target) return json({ error: 'missing-url' }, 400);
+  let feed: URL;
+  try {
+    feed = new URL(target);
+  } catch {
+    return json({ error: 'bad-url' }, 400);
+  }
+  if (feed.protocol !== 'https:' && feed.protocol !== 'http:') return json({ error: 'bad-protocol' }, 400);
+
+  const upstream = await fetch(feed.toString(), {
+    headers: { accept: 'text/calendar, text/plain;q=0.8' },
+    // calendars are public documents; keep the proxy short-lived
+    cf: { cacheTtl: 900, cacheEverything: true },
+  } as RequestInit);
+  if (!upstream.ok) return json({ error: 'upstream', status: upstream.status }, 502);
+
+  const text = await upstream.text();
+  if (text.length > 2_000_000) return json({ error: 'too-large' }, 413);
+  return json({ events: parseIcs(text) });
+};
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (request.method === 'OPTIONS' && url.pathname.startsWith('/api/')) {
       return new Response(null, { status: 204, headers: CORS });
+    }
+    if (url.pathname === '/api/ics') {
+      try {
+        return await handleFeed(url);
+      } catch (error) {
+        return json({ error: error instanceof Error ? error.message : 'error' }, 500);
+      }
     }
     if (url.pathname.startsWith('/api/push/')) {
       try {

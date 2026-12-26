@@ -141,6 +141,14 @@ export interface Settings {
   /** HH:MM window where pushes are suppressed; both empty means off */
   quietFrom?: string | null;
   quietTo?: string | null;
+  /** external read-only calendars (public .ics URLs) */
+  feeds?: CalendarFeed[];
+}
+
+export interface CalendarFeed {
+  id: string;
+  name: string;
+  url: string;
 }
 
 export interface FilterCond {

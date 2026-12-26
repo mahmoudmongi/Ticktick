@@ -6,6 +6,17 @@ import { addDays, allDayNames, endTime, fmtDate, fmtDuration, fmtTime, monthMatr
 import { cn, PRIORITY_META } from '../lib/utils';
 import { live } from '../lib/select';
 import { Segmented } from './ui';
+import { agendaDays, dayLoad, yearMonths } from '../lib/calendar';
+import { isOpen } from '../lib/select';
+import { eventsByDay, useFeedEvents } from '../lib/feed';
+import type { IcsEvent } from '../lib/ics';
+
+const FeedChip = ({ event, lang }: { event: IcsEvent; lang: 'ar' | 'en' }) => (
+  <span className="cal-item is-feed" title={event.location ?? event.title}>
+    {event.time && <em>{fmtTime(event.time, lang).replace(/\s/g, '')}</em>}
+    {event.title}
+  </span>
+);
 
 export const CalendarView = () => {
   const t = useT();
@@ -18,12 +29,13 @@ export const CalendarView = () => {
   const selectTask = useStore((s) => s.selectTask);
   const toggleTask = useStore((s) => s.toggleTask);
   const toast = useStore((s) => s.toast);
+  const feeds = useStore((s) => s.settings.feeds);
 
   const now = new Date();
   const [cursor, setCursor] = useState({ y: now.getFullYear(), m: now.getMonth() });
   const [selected, setSelected] = useState<string>(todayKey());
   const [draft, setDraft] = useState('');
-  const [mode, setMode] = useState<'month' | 'week' | 'day'>('month');
+  const [mode, setMode] = useState<'month' | 'week' | 'day' | 'year' | 'agenda'>('month');
   const [slotHour, setSlotHour] = useState<number | null>(null);
   const [slotTitle, setSlotTitle] = useState('');
   const [slotDuration, setSlotDuration] = useState(30);
@@ -34,6 +46,9 @@ export const CalendarView = () => {
   const dragTask = useRef<string | null>(null);
 
   const matrix = useMemo(() => monthMatrix(cursor.y, cursor.m, weekStart), [cursor, weekStart]);
+  const months = useMemo(() => yearMonths(cursor.y, weekStart), [cursor.y, weekStart]);
+  const feedEvents = useFeedEvents(feeds);
+  const feedByDay = useMemo(() => eventsByDay(feedEvents), [feedEvents]);
   const projectMap = useMemo(() => new Map(live(projects).map((p) => [p.id, p])), [projects]);
 
   const byDay = useMemo(() => {
@@ -48,6 +63,17 @@ export const CalendarView = () => {
     for (const list of map.values()) list.sort((a, b) => (a.time ?? '99:99').localeCompare(b.time ?? '99:99'));
     return map;
   }, [tasks]);
+
+  const agenda = useMemo(() => agendaDays(byDay, todayKey(), 60, isOpen), [byDay]);
+  const agendaRows = useMemo(() => {
+    const today = todayKey();
+    const rows = new Map(agenda.map((day) => [day.key, day]));
+    for (const [key, events] of feedByDay) {
+      if (!events.length || key < today || key > addDays(today, 59) || rows.has(key)) continue;
+      rows.set(key, { key, tasks: [] });
+    }
+    return [...rows.values()].sort((a, b) => a.key.localeCompare(b.key));
+  }, [agenda, feedByDay]);
 
   const dayNames = allDayNames(lang, true);
   const orderedDayNames = [...dayNames.slice(weekStart), ...dayNames.slice(0, weekStart)];
@@ -175,6 +201,8 @@ export const CalendarView = () => {
             { value: 'month', label: t('monthView') },
             { value: 'week', label: t('weekView') },
             { value: 'day', label: t('dayView') },
+            { value: 'year', label: t('yearView') },
+            { value: 'agenda', label: t('agendaView') },
           ]}
           onChange={setMode}
         />
@@ -187,11 +215,21 @@ export const CalendarView = () => {
             )}
             {mode === 'week' && <span>{weekLabel(weekKeys, lang)}</span>}
             {mode === 'day' && <span>{fmtDate(selected, lang)}</span>}
+            {mode === 'year' && <span>{cursor.y}</span>}
+            {mode === 'agenda' && <span>{t('agendaWindow')}</span>}
           </h2>
           <div className="cal-nav">
             <button
               className="icon-btn"
-              onClick={() => (mode === 'week' ? shiftWeek(-1) : mode === 'day' ? setSelected(addDays(selected, -1)) : shift(-1))}
+              onClick={() =>
+                mode === 'week'
+                  ? shiftWeek(-1)
+                  : mode === 'day'
+                    ? setSelected(addDays(selected, -1))
+                    : mode === 'year'
+                      ? setCursor((c) => ({ ...c, y: c.y - 1 }))
+                      : shift(-1)
+              }
               aria-label={t('prev')}
               type="button"
             >
@@ -210,7 +248,15 @@ export const CalendarView = () => {
             </button>
             <button
               className="icon-btn"
-              onClick={() => (mode === 'week' ? shiftWeek(1) : mode === 'day' ? setSelected(addDays(selected, 1)) : shift(1))}
+              onClick={() =>
+                mode === 'week'
+                  ? shiftWeek(1)
+                  : mode === 'day'
+                    ? setSelected(addDays(selected, 1))
+                    : mode === 'year'
+                      ? setCursor((c) => ({ ...c, y: c.y + 1 }))
+                      : shift(1)
+              }
               aria-label={t('next')}
               type="button"
             >
@@ -273,6 +319,9 @@ export const CalendarView = () => {
                   </span>
                 ))}
                 {open.length > 3 && <span className="cal-more">{t('moreTasks', { n: open.length - 3 })}</span>}
+                {(feedByDay.get(key) ?? []).slice(0, 2).map((event) => (
+                  <FeedChip key={`${event.uid}-${key}`} event={event} lang={lang} />
+                ))}
                 {open.length === 0 && list.length > 0 && <span className="cal-done-dot" />}
               </div>
             </button>
@@ -316,6 +365,9 @@ export const CalendarView = () => {
                       {task.time && <em>{fmtTime(task.time, lang).replace(/\s/g, '')}</em>}
                       {task.title}
                     </div>
+                  ))}
+                  {(feedByDay.get(key) ?? []).map((event) => (
+                    <FeedChip key={`${event.uid}-${key}`} event={event} lang={lang} />
                   ))}
                 </div>
                 <button
@@ -461,6 +513,91 @@ export const CalendarView = () => {
         </div>
       )}
 
+      {mode === 'year' && (
+        <div className="cal-year">
+          {months.map(({ month, weeks }) => (
+            <section key={month} className="cal-mini">
+              <h4>
+                {monthName(month, lang)} {cursor.y}
+              </h4>
+              <div className="cal-mini-grid">
+                {Array.from({ length: 7 }, (_, i) => (
+                  <span key={i} className="cal-mini-dow">
+                    {allDayNames(lang, true)[(weekStart + i) % 7].slice(0, 2)}
+                  </span>
+                ))}
+                {weeks.flat().map((key) => {
+                  const inMonth = Number(key.slice(5, 7)) === month + 1;
+                  const load = dayLoad(byDay, key, isOpen) + (feedByDay.get(key)?.length ?? 0);
+                  return (
+                    <button
+                      key={key}
+                      className={cn(
+                        'cal-mini-day',
+                        !inMonth && 'is-out',
+                        key === todayKey() && 'is-today',
+                        load > 0 && 'has-load',
+                      )}
+                      onClick={() => {
+                        setSelected(key);
+                        setMode('day');
+                      }}
+                      title={load ? t('nTasks', { n: load }) : undefined}
+                      type="button"
+                    >
+                      {Number(key.slice(-2))}
+                      {load > 0 && <i style={{ opacity: Math.min(1, 0.35 + load * 0.2) }} />}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
+
+      {mode === 'agenda' && (
+        <div className="cal-agenda">
+          {agendaRows.length === 0 && <p className="cal-empty">{t('agendaEmpty')}</p>}
+          {agendaRows.map(({ key, tasks: dayTasksList }) => (
+            <section key={key} className="agenda-day">
+              <header>
+                <button className="agenda-date" onClick={() => { setSelected(key); setMode('day'); }} type="button">
+                  <strong>{relativeDay(key, lang)}</strong>
+                  <span>{fmtDate(key, lang, false)}</span>
+                </button>
+                <span className="muted">
+                  {t('nTasks', { n: dayTasksList.length + (feedByDay.get(key)?.length ?? 0) })}
+                </span>
+              </header>
+              <div className="agenda-items">
+                {dayTasksList.map((task) => (
+                  <button
+                    key={task.id}
+                    className={cn('agenda-item', `p${task.priority}`, task.completed && 'is-done')}
+                    onClick={() => selectTask(task.id)}
+                    type="button"
+                  >
+                    <span className="agenda-dot" style={{ ['--dot' as string]: PRIORITY_META[task.priority].color }} />
+                    <span className="agenda-title">{task.title}</span>
+                    {task.time && <em>{fmtTime(task.time, lang)}</em>}
+                    <span className="agenda-list">{projectMap.get(task.projectId)?.name ?? ''}</span>
+                  </button>
+                ))}
+                {(feedByDay.get(key) ?? []).map((event) => (
+                  <span key={`${event.uid}-${key}`} className="agenda-item is-feed">
+                    <span className="agenda-dot" style={{ ['--dot' as string]: 'var(--muted)' }} />
+                    <span className="agenda-title">{event.title}</span>
+                    {event.time && <em>{fmtTime(event.time, lang)}</em>}
+                    <span className="agenda-list">{t('externalCalendar')}</span>
+                  </span>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
+
       {mode === 'month' && (
       <div className="day-panel">
         <header>
@@ -490,7 +627,17 @@ export const CalendarView = () => {
               {task.time && <span className="chip time">{fmtTime(task.time, lang)}</span>}
             </div>
           ))}
-          {selectedTasks.length === 0 && <p className="muted small">{t('noTasksHere')}</p>}
+          {(feedByDay.get(selected) ?? []).map((event) => (
+            <div key={`${event.uid}-${selected}`} className="day-task is-feed">
+              <span className="feed-mark" />
+              <span className="day-task-title">{event.title}</span>
+              {event.location && <span className="chip">{event.location}</span>}
+              {event.time && <span className="chip time">{fmtTime(event.time, lang)}</span>}
+            </div>
+          ))}
+          {selectedTasks.length === 0 && !(feedByDay.get(selected) ?? []).length && (
+            <p className="muted small">{t('noTasksHere')}</p>
+          )}
         </div>
         <div className="day-add">
           <Plus size={14} />

@@ -30,6 +30,7 @@ const defaultSettings: Settings = {
   layout: 'columns',
   accent: 'indigo',
   boardGroup: 'priority',
+  feeds: [],
 };
 
 const seedProjects: Project[] = [
@@ -171,6 +172,8 @@ interface State {
   toggleTask: (id: string) => void;
   togglePin: (id: string) => void;
   toggleWontDo: (id: string) => void;
+  addFeed: (name: string, url: string) => void;
+  removeFeed: (id: string) => void;
   toggleSubtask: (taskId: string, subtaskId: string) => void;
   deleteTask: (id: string) => void;
   restoreTask: (id: string) => void;
@@ -370,6 +373,14 @@ export const useStore = create<State>()(
         const task = get().tasks.find((x) => x.id === id);
         if (task) get().updateTask(id, { pinned: !task.pinned });
       },
+
+      addFeed: (name, url) =>
+        set((s) => ({
+          settings: { ...s.settings, feeds: [...(s.settings.feeds ?? []), { id: uid(), name, url }] },
+        })),
+
+      removeFeed: (id) =>
+        set((s) => ({ settings: { ...s.settings, feeds: (s.settings.feeds ?? []).filter((f) => f.id !== id) } })),
 
       toggleWontDo: (id) => {
         const task = get().tasks.find((x) => x.id === id);

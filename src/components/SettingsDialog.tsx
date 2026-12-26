@@ -10,8 +10,10 @@ import {
   HardDriveDownload,
   Keyboard,
   LogOut,
+  Plus,
   RefreshCw,
   Share2,
+  Trash2,
   Upload,
 } from 'lucide-react';
 import { useStore, useT } from '../store';
@@ -46,6 +48,9 @@ export const SettingsDialog = ({
   const accent = useStore((s) => s.settings.accent ?? 'indigo');
   const settings = useStore((s) => s.settings);
   const updateSettings = useStore((s) => s.updateSettings);
+  const addFeed = useStore((s) => s.addFeed);
+  const removeFeed = useStore((s) => s.removeFeed);
+  const feeds = useStore((s) => s.settings.feeds ?? []);
   const storedClientId = useStore((s) => s.googleClientId);
   const googleEmail = useStore((s) => s.googleEmail);
   const lastBackupAt = useStore((s) => s.lastBackupAt);
@@ -65,6 +70,9 @@ export const SettingsDialog = ({
   const [backups, setBackups] = useState<DriveFile[]>([]);
   const [confirmReset, setConfirmReset] = useState(false);
   const [pushError, setPushError] = useState<string | null>(null);
+  const [feedName, setFeedName] = useState('');
+  const [feedUrl, setFeedUrl] = useState('');
+  const [feedError, setFeedError] = useState<string | null>(null);
   const supported = pushSupported();
   const pushOn = supported && settings.pushEnabled === true && pushPermission() === 'granted';
 
@@ -483,6 +491,58 @@ export const SettingsDialog = ({
               </>
             )}
             <p className="set-hint">{t('pushIosHint')}</p>
+          </section>
+
+          <section className="set-section" data-key="calendars">
+            <h3>{t('feedsTitle')}</h3>
+            <p className="set-hint">{t('feedsHint')}</p>
+            {feeds.map((feed) => (
+              <div key={feed.id} className="feed-row">
+                <span className="feed-row-name">{feed.name}</span>
+                <span className="feed-row-url" dir="ltr">
+                  {feed.url.replace(/^https?:\/\//, '').slice(0, 42)}
+                </span>
+                <button className="icon-btn sm" onClick={() => removeFeed(feed.id)} aria-label={t('delete')} type="button">
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            ))}
+            <div className="feed-form">
+              <input
+                className="input"
+                placeholder={t('feedName')}
+                value={feedName}
+                onChange={(e) => setFeedName(e.target.value)}
+              />
+              <input
+                className="input"
+                placeholder="https://calendar.google.com/…/basic.ics"
+                dir="ltr"
+                value={feedUrl}
+                onChange={(e) => {
+                  setFeedUrl(e.target.value);
+                  setFeedError(null);
+                }}
+              />
+              <button
+                className="btn btn-primary sm"
+                type="button"
+                onClick={() => {
+                  const url = feedUrl.trim();
+                  if (!/^https?:\/\/\S+/i.test(url) || !/\.ics(\?|$)/i.test(url)) {
+                    setFeedError(t('feedInvalid'));
+                    return;
+                  }
+                  addFeed(feedName.trim() || url.replace(/^https?:\/\//, '').split('/')[0], url);
+                  setFeedName('');
+                  setFeedUrl('');
+                  setFeedError(null);
+                }}
+              >
+                <Plus size={14} /> {t('feedAdd')}
+              </button>
+            </div>
+            {feedError && <p className="set-error">{feedError}</p>}
           </section>
 
           <section className="set-section sync-section">
