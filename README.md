@@ -4,6 +4,9 @@
 [![الترخيص MIT](https://img.shields.io/badge/license-MIT-green.svg)](./LICENSE)
 [![جاهز للتطوير](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](./CONTRIBUTING.md)
 
+> **جرّبه الآن من غير تحميل ولا تسجيل:** <https://ticktick.mahmoud-mongihr.workers.dev/>
+> يفتح على الكمبيوتر والجوال، وبيتثبت كتطبيق من المتصفح، وشغال بدون إنترنت بعد أول فتحة.
+
 تطبيق مهام يعمل **بدون إنترنت أولًا**، قابل للتثبيت على **الكمبيوتر والجوال**، مع **مزامنة ثنائية الاتجاه
 عبر Google Drive** و**نسخة احتياطية يومية** حتى لا تُفقد المهام أبدًا.
 
