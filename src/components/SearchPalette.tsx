@@ -5,6 +5,7 @@ import { live } from '../lib/select';
 import { cn } from '../lib/utils';
 import { EntityIcon } from './ui';
 import { relativeDay } from '../lib/date';
+import { matchesQuery, parseQuery, queryChips } from '../lib/search';
 
 interface Item {
   kind: 'task' | 'project';
@@ -34,16 +35,18 @@ export const SearchPalette = ({ open, onClose }: { open: boolean; onClose: () =>
     }
   }, [open]);
 
+  const parsed = useMemo(() => parseQuery(q), [q]);
+  const projectNames = useMemo(() => new Map(projects.map((p) => [p.id, p.name])), [projects]);
+
   const items = useMemo<Item[]>(() => {
-    const query = q.trim().toLowerCase();
+    const query = parsed.text.trim().toLowerCase();
     const aliveProjects = live(projects);
     const projectItems: Item[] = aliveProjects
       .filter((p) => !query || p.name.toLowerCase().includes(query))
       .slice(0, 4)
       .map((p) => ({ kind: 'project', id: p.id, label: p.name, sub: t('projectsGroup'), color: p.color, icon: p.icon }));
     const taskItems: Item[] = live(tasks)
-      .filter((x) => !x.completed && !x.wontDo)
-      .filter((x) => !query || x.title.toLowerCase().includes(query) || x.notes.toLowerCase().includes(query) || x.tags.some((tag) => tag.toLowerCase().includes(query)))
+      .filter((x) => matchesQuery(x, parsed, { projectName: projectNames.get(x.projectId) }))
       .slice(0, 8)
       .map((x) => ({
         kind: 'task',
@@ -52,7 +55,7 @@ export const SearchPalette = ({ open, onClose }: { open: boolean; onClose: () =>
         sub: x.due ? relativeDay(x.due, lang) : t('noDue'),
       }));
     return [...taskItems, ...projectItems];
-  }, [q, tasks, projects, lang, t]);
+  }, [parsed, tasks, projects, projectNames, lang, t]);
 
   useEffect(() => {
     setIdx(0);
@@ -92,6 +95,15 @@ export const SearchPalette = ({ open, onClose }: { open: boolean; onClose: () =>
           />
           <kbd className="kbd">ESC</kbd>
         </div>
+        {parsed.advanced && (
+          <div className="palette-chips">
+            {queryChips(parsed).map((chip) => (
+              <span key={chip} className="palette-chip">
+                {chip}
+              </span>
+            ))}
+          </div>
+        )}
         <div className="palette-list">
           {items.map((item, i) => (
             <button

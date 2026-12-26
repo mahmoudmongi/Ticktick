@@ -188,6 +188,54 @@ export const FilterDialog = ({
         </Field>
       )}
 
+      <Field label={t('filterMatch')}>
+        <select
+          className="input"
+          value={cond.match ?? 'all'}
+          onChange={(e) => patch({ match: e.target.value as FilterCond['match'] })}
+        >
+          <option value="all">{t('matchAll')}</option>
+          <option value="any">{t('matchAny')}</option>
+        </select>
+      </Field>
+
+      <Field label={t('filterCreated')}>
+        <select
+          className="input"
+          value={String(cond.createdWithin ?? 0)}
+          onChange={(e) => patch({ createdWithin: Number(e.target.value) || undefined })}
+        >
+          <option value="0">{t('anyTime')}</option>
+          <option value="1">{t('lastDay')}</option>
+          <option value="7">{t('lastWeek')}</option>
+          <option value="30">{t('lastMonth')}</option>
+        </select>
+      </Field>
+
+      <Field label={t('filterRepeat')}>
+        <select
+          className="input"
+          value={cond.repeating === undefined ? 'any' : cond.repeating ? 'yes' : 'no'}
+          onChange={(e) =>
+            patch({ repeating: e.target.value === 'any' ? undefined : e.target.value === 'yes' })
+          }
+        >
+          <option value="any">{t('matchAny')}</option>
+          <option value="yes">{t('repeatingOnly')}</option>
+          <option value="no">{t('notRepeating')}</option>
+        </select>
+      </Field>
+
+      <label className="switch">
+        <input
+          type="checkbox"
+          checked={!!cond.hasAttachments}
+          onChange={(e) => patch({ hasAttachments: e.target.checked || undefined })}
+        />
+        <span className="track" />
+        {t('filterAttachments')}
+      </label>
+
       <Field label={t('filterText')}>
         <input
           className="input"

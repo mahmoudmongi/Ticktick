@@ -16,6 +16,33 @@ export interface Syncable {
   deletedAt: number | null;
 }
 
+export type TaskEventKind =
+  | 'created'
+  | 'done'
+  | 'reopened'
+  | 'due'
+  | 'clearDue'
+  | 'priority'
+  | 'title'
+  | 'notes'
+  | 'tags'
+  | 'moved'
+  | 'pinned'
+  | 'unpinned'
+  | 'wontdo'
+  | 'restored'
+  | 'subtask'
+  | 'comment'
+  | 'attachment'
+  | 'repeat';
+
+export interface TaskEvent {
+  at: number;
+  kind: TaskEventKind;
+  /** free-form detail: new date, list name, priority, tag … */
+  value?: string;
+}
+
 export interface Task extends Syncable {
   projectId: string;
   title: string;
@@ -61,6 +88,8 @@ export interface Task extends Syncable {
   start?: string | null;
   /** planned length in minutes, used by the calendar */
   duration?: number;
+  /** short trail of what happened to the task, newest last, capped in the store */
+  history?: TaskEvent[];
   estimate: number;
 }
 
@@ -138,6 +167,10 @@ export interface Settings {
   /** keep finished tasks visible inside their list */
   showCompleted?: boolean;
   accent: 'indigo' | 'blue' | 'teal' | 'rose' | 'amber';
+  /** 0 = صغير، 1 = عادي، 2 = كبير — scales the whole workspace like TickTick's font size */
+  scale?: 0 | 1 | 2;
+  /** tight paddings and smaller cards, like TickTick's compact density */
+  compact?: boolean;
   boardGroup: 'priority' | 'project' | 'tag' | 'due';
   pushEnabled?: boolean;
   /** HH:MM morning digest of the day's tasks; empty means off */
@@ -166,6 +199,14 @@ export interface FilterCond {
   projectId?: string;
   tags?: string[];
   status?: 'open' | 'done' | 'all';
+  /** 'all' = every listed rule must hold, 'any' = one is enough */
+  match?: 'all' | 'any';
+  /** only tasks created in the last N days */
+  createdWithin?: number;
+  /** tasks that repeat, or tasks with no repeat rule */
+  repeating?: boolean;
+  /** tasks carrying at least one attachment */
+  hasAttachments?: boolean;
 }
 
 export interface SavedFilter extends Syncable {

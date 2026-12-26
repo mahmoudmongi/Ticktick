@@ -332,6 +332,28 @@ export const SettingsDialog = ({
           </section>
 
           <section className="set-section">
+            <h3>{t('textSize')}</h3>
+            <Segmented
+              value={String(settings.scale ?? 1)}
+              onChange={(v) => updateSettings({ scale: Number(v) as 0 | 1 | 2 })}
+              options={[
+                { value: '0', label: t('sizeSmall') },
+                { value: '1', label: t('sizeNormal') },
+                { value: '2', label: t('sizeLarge') },
+              ]}
+            />
+            <label className="switch">
+              <input
+                type="checkbox"
+                checked={!!settings.compact}
+                onChange={(e) => updateSettings({ compact: e.target.checked })}
+              />
+              <span className="track" />
+              {t('compactMode')}
+            </label>
+          </section>
+
+          <section className="set-section">
             <h3>{t('weekStart')}</h3>
             <Segmented
               value={String(settings.weekStart)}

@@ -1,6 +1,7 @@
 /* ---------- tokens ---------- */
 :root {
   /* TickTick renders with the system UI face; matching it keeps Arabic identical on the same device */
+  --ui-scale: 1;
   --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans Arabic', 'Noto Sans',
     'Helvetica Neue', Arial, sans-serif;
   --font-display: var(--font-body);
@@ -37,6 +38,11 @@
   color-scheme: light;
 }
 
+html[data-scale='0'] { --ui-scale: 0.92; }
+html[data-scale='2'] { --ui-scale: 1.08; }
+.app { zoom: var(--ui-scale); }
+/* zoom shrinks the used height too, so divide it back to keep the shell flush with the viewport */
+.app.zoomed { height: calc(100dvh / var(--ui-scale)); }
 [data-theme='dark'] {
   --bg: #0a0b0e;
   --bg-tint: radial-gradient(1100px 520px at 8% -10%, #17224d 0%, transparent 60%),
@@ -2031,3 +2037,65 @@ input, select, textarea { font: inherit; color: inherit; }
 }
 .welcome-legal a { color: var(--muted); text-decoration: none; border-bottom: 1px dotted var(--line-strong); }
 .welcome-legal a:hover { color: var(--accent); border-bottom-color: var(--accent); }
+
+[data-compact] .card { padding: 8px 10px; }
+[data-compact] .card h3 { font-size: 12.5px; }
+[data-compact] .task-row { padding-block: 5px; }
+[data-compact] .row-title { font-size: 12.5px; }
+[data-compact] .col-body { gap: 4px; }
+
+/* ---------- task context menu ---------- */
+.task-menu {
+  position: fixed; z-index: 90; min-width: 216px; max-width: 280px;
+  padding: 6px; border-radius: 12px; background: var(--surface);
+  border: 1px solid var(--line); box-shadow: var(--shadow-lg);
+  animation: pop-in 0.13s var(--ease) both;
+}
+.tm-head {
+  padding: 6px 8px 8px; font-size: 12px; font-weight: 600; color: var(--ink-2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  border-bottom: 1px solid var(--line); margin-bottom: 4px;
+}
+.tm-item {
+  display: flex; align-items: center; gap: 9px; width: 100%;
+  padding: 8px 9px; border: 0; border-radius: 8px; background: none;
+  color: var(--text); font-family: inherit; font-size: 12.5px; text-align: start; cursor: pointer;
+}
+.tm-item:hover { background: var(--surface-2); }
+.tm-item.danger { color: var(--danger); }
+.tm-item.danger:hover { background: color-mix(in oklab, var(--danger) 12%, transparent); }
+.tm-item .tm-arrow { margin-inline-start: auto; color: var(--muted); display: inline-flex; }
+.tm-label { padding: 8px 9px 3px; font-size: 10.5px; font-weight: 600; color: var(--muted); letter-spacing: 0.02em; }
+.tm-row { display: flex; gap: 4px; padding: 0 6px 4px; }
+.tm-flag {
+  width: 30px; height: 28px; display: grid; place-items: center;
+  border: 1px solid var(--line); border-radius: 8px; background: none; color: var(--muted); cursor: pointer;
+}
+.tm-flag.is-on { color: var(--flag); border-color: var(--flag); background: color-mix(in oklab, var(--flag) 12%, transparent); }
+.tm-scroll { max-height: 240px; overflow-y: auto; }
+.tm-empty { padding: 10px; font-size: 12px; color: var(--muted); }
+.tm-dot { width: 8px; height: 8px; border-radius: 3px; flex: none; }
+.tm-back { font-weight: 600; color: var(--ink-2); }
+.palette-chips { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 14px 8px; }
+.palette-chip {
+  font-size: 11px; padding: 3px 8px; border-radius: 999px;
+  background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--line);
+}
+.history-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.history-list li { display: flex; align-items: baseline; gap: 6px; font-size: 12px; color: var(--ink-2); }
+.history-list .history-kind { color: var(--text); }
+.history-list em { font-style: normal; color: var(--accent); }
+.history-list time { margin-inline-start: auto; font-size: 11px; color: var(--muted); }
+
+/* ---------- printing: keep only the task panel on paper ---------- */
+@media print {
+  .rail, .sidebar, .topbar, .list-toolbar, .quick-add, .mobile-nav, .task-menu, .toasts, .toast,
+  .detail, .col-new, .col-add, .icon-btn, .search-btn, .segmented, .sort-select, .list-sort { display: none !important; }
+  html, body, .app, .workspace { zoom: 1 !important; display: block !important; height: auto !important; overflow: visible !important; background: #fff !important; }
+  .task-list-wrap, .task-list, .cols, .col-body { padding: 0 !important; overflow: visible !important; max-height: none !important; }
+  .card, .task-row { break-inside: avoid; border-color: #ddd !important; box-shadow: none !important; background: #fff !important; }
+  .col { break-inside: avoid; }
+  .cols { display: grid !important; grid-auto-flow: row !important; gap: 14px !important; }
+  .page-head { margin-bottom: 6px !important; }
+  a[href]::after { content: ''; }
+}

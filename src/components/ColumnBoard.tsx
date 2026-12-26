@@ -18,6 +18,7 @@ import { buildColumns } from '../lib/columns';
 import type { Task, View } from '../types';
 import { cn, PRIORITY_META, tagColor } from '../lib/utils';
 import { addDays, relativeDay, todayKey } from '../lib/date';
+import { taskMenuHandlers } from './TaskMenu';
 
 const COLUMN_TITLE = { overdue: 'colOverdue', later: 'colLater', none: 'colNoDate' } as const;
 const GROUP_TITLE: Record<ColumnGroupId, string> = {
@@ -145,12 +146,14 @@ export const ColumnBoard = ({ view, tasks }: { view: View; tasks: Task[] }) => {
                     {!isCollapsed &&
                       group.tasks.map((task) => {
                         const project = projectMap.get(task.projectId);
+                        const menuProps = taskMenuHandlers(task.id);
                         const overdue = !!task.due && task.due < today;
                         const done = task.subtasks.filter((s) => s.done).length;
                         return (
                           <article
                             key={task.id}
                             className={cn('card', overdue && 'is-overdue', task.completed && 'is-done')}
+                            {...menuProps}
                             draggable
                             onDragStart={(e) => {
                               dragId.current = task.id;

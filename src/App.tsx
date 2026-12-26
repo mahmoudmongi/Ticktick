@@ -10,6 +10,7 @@ import { buildPushItems, syncPushSchedule } from './lib/push';
 import { useReminders } from './hooks/useReminders';
 import { filterSummary, liveFilters } from './lib/filters';
 import { Sidebar } from './components/Sidebar';
+import { TaskMenu } from './components/TaskMenu';
 import { TopBar } from './components/TopBar';
 import { MobileNav } from './components/MobileNav';
 import { TaskListView } from './components/TaskListView';
@@ -92,9 +93,11 @@ export default function App() {
     document.documentElement.dir = settings.lang === 'ar' ? 'rtl' : 'ltr';
     document.documentElement.dataset.theme = settings.theme;
     document.documentElement.dataset.accent = settings.accent ?? 'indigo';
+    document.documentElement.dataset.scale = String(settings.scale ?? 1);
+    document.documentElement.toggleAttribute('data-compact', !!settings.compact);
     const meta = document.querySelector('meta[name="theme-color"]');
     meta?.setAttribute('content', settings.theme === 'dark' ? '#0B0C0F' : '#F6F5F1');
-  }, [settings.lang, settings.theme, settings.accent]);
+  }, [settings.lang, settings.theme, settings.accent, settings.scale, settings.compact]);
 
   useEffect(() => {
     void loadPublicConfig().then((config) => {
@@ -226,6 +229,10 @@ export default function App() {
         case '?':
           setShortcutsOpen(true);
           break;
+        case 'p':
+          e.preventDefault();
+          window.print();
+          break;
         case 'm':
           setView({ type: 'smart', id: 'matrix' });
           break;
@@ -334,7 +341,15 @@ export default function App() {
   }
 
   return (
-    <div className={cn('app', selectedId && 'has-detail', !sidebarOpen && 'rail-only', navOpen && 'nav-open')}>
+    <div
+      className={cn(
+        'app',
+        selectedId && 'has-detail',
+        !sidebarOpen && 'rail-only',
+        navOpen && 'nav-open',
+        (settings.scale ?? 1) !== 1 && 'zoomed',
+      )}
+    >
       <Rail
         sidebarOpen={sidebarOpen}
         onToggleSidebar={toggleSidebar}
@@ -364,6 +379,7 @@ export default function App() {
         }}
       />
 
+      <TaskMenu />
       <div className="workspace">
         <TopBar
           title={meta.title}

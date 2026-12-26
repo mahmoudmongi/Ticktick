@@ -21,6 +21,7 @@ import { useStore, useT } from '../store';
 import { cn, PRIORITY_META } from '../lib/utils';
 import { fmtTime, relativeDay, shortDate, todayKey } from '../lib/date';
 import { isOverdue } from '../lib/select';
+import { taskMenuHandlers } from './TaskMenu';
 
 interface Props {
   task: Task;
@@ -53,6 +54,7 @@ export const TaskRow = ({
   expanded,
   onToggleExpand,
 }: Props) => {
+  const menuProps = taskMenuHandlers(task.id);
   const langDir = useStore((s) => s.settings.lang);
   const t = useT();
   const lang = useStore((s) => s.settings.lang);
@@ -91,6 +93,7 @@ export const TaskRow = ({
       )}
       style={{ animationDelay: `${Math.min(index, 14) * 22}ms` }}
       onClick={(e) => (selectMode && onSelect ? onSelect(e.shiftKey) : onOpen())}
+      {...menuProps}
       draggable={!!onDragStart}
       onDragStart={onDragStart}
       onDragOver={(e) => onDrop && e.preventDefault()}

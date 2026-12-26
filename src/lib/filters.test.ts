@@ -69,3 +69,17 @@ test('summarises the conditions for the header', () => {
   const summary = filterSummary({ priority: [3], due: 'today', tags: ['work'] }, 'en', []);
   assert.equal(summary, 'High · Today · #work');
 });
+
+test('any-match lets one rule through and created/repeat/attachment rules work', () => {
+  const now = Date.now();
+  const base = { ...task('a'), createdAt: now, recurrence: 'none' as const } as any;
+  const withDue = { ...base, due: '2026-12-20', priority: 3 as const };
+  const recent = applyFilter([withDue], { match: 'any', priority: [1], due: 'overdue' }, '2026-12-25');
+  assert.equal(recent.length, 1);
+  const strict = applyFilter([withDue], { match: 'all', priority: [1], due: 'overdue' }, '2026-12-25');
+  assert.equal(strict.length, 0);
+  assert.equal(applyFilter([base], { createdWithin: 1 }).length, 1);
+  assert.equal(applyFilter([base], { repeating: true }).length, 0);
+  assert.equal(applyFilter([base], { repeating: false }).length, 1);
+  assert.equal(applyFilter([base], { hasAttachments: true }).length, 0);
+});

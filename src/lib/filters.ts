@@ -10,24 +10,36 @@ export const applyFilter = (tasks: Task[], cond: FilterCond, today = todayKey())
     if (status === 'open' && (task.completed || task.deletedAt)) return false;
     if (status === 'done' && (!task.completed || task.deletedAt)) return false;
     if (status === 'all' && task.deletedAt) return false;
-    if (cond.priority?.length && !cond.priority.includes(task.priority)) return false;
-    if (cond.projectId && task.projectId !== cond.projectId) return false;
-    if (cond.tags?.length && !cond.tags.some((tag) => task.tags.includes(tag))) return false;
-    if (q && !`${task.title} ${task.notes}`.toLowerCase().includes(q)) return false;
+
+    const rules: boolean[] = [];
+    if (cond.priority?.length) rules.push(cond.priority.includes(task.priority));
+    if (cond.projectId) rules.push(task.projectId === cond.projectId);
+    if (cond.tags?.length) rules.push(cond.tags.some((tag) => task.tags.includes(tag)));
+    if (q) rules.push(`${task.title} ${task.notes} ${task.tags.join(' ')}`.toLowerCase().includes(q));
+    if (cond.createdWithin) rules.push(task.createdAt >= Date.now() - cond.createdWithin * 86_400_000);
+    if (cond.repeating !== undefined) rules.push((task.recurrence !== 'none') === cond.repeating);
+    if (cond.hasAttachments !== undefined) rules.push(((task.attachments?.length ?? 0) > 0) === cond.hasAttachments);
     switch (cond.due) {
       case 'overdue':
-        return !!task.due && task.due < today;
+        rules.push(!!task.due && task.due < today);
+        break;
       case 'today':
-        return task.due === today;
+        rules.push(task.due === today);
+        break;
       case 'week':
-        return !!task.due && task.due >= today && task.due <= addDays(today, 6);
+        rules.push(!!task.due && task.due >= today && task.due <= addDays(today, 6));
+        break;
       case 'month':
-        return !!task.due && task.due >= today && task.due <= addDays(today, 29);
+        rules.push(!!task.due && task.due >= today && task.due <= addDays(today, 29));
+        break;
       case 'none':
-        return !task.due;
+        rules.push(!task.due);
+        break;
       default:
-        return true;
+        break;
     }
+    if (!rules.length) return true;
+    return cond.match === 'any' ? rules.some(Boolean) : rules.every(Boolean);
   });
 };
 

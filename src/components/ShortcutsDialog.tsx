@@ -11,6 +11,7 @@ const ROWS: { keys: string; labelKey: Parameters<ReturnType<typeof useT>>[0] }[]
   { keys: 'B', labelKey: 'scBoard' },
   { keys: 'F', labelKey: 'scFocus' },
   { keys: 'H', labelKey: 'scHabits' },
+  { keys: 'P', labelKey: 'scPrint' },
   { keys: 'Esc', labelKey: 'scClose' },
 ];
 

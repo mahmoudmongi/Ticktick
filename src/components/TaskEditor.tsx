@@ -33,6 +33,8 @@ import { commentStamp } from '../lib/relative';
 import { REMINDER_CHOICES, reminderLabel as labelFor, taskReminders } from '../lib/reminders';
 import { withScheme } from '../lib/links';
 import { downloadAttachment, fileSizeText, hasLocalBytes, openAttachment } from '../lib/attachments';
+import { History } from 'lucide-react';
+import { relativeDay } from '../lib/date';
 
 const REPEATS: Recurrence[] = ['none', 'daily', 'weekdays', 'weekly', 'monthly', 'yearly', 'custom'];
 
@@ -640,6 +642,29 @@ export const TaskEditor = () => {
               <Send size={12} /> {t('commentAdd')}
             </button>
           </div>
+        </div>
+
+        <div className="block">
+          <div className="block-head">
+            <History size={14} />
+            <span>{t('historyLabel')}</span>
+          </div>
+          {(task.history ?? []).length === 0 ? (
+            <p className="meta-text">{t('historyEmpty')}</p>
+          ) : (
+            <ul className="history-list">
+              {[...(task.history ?? [])].reverse().map((event, i) => (
+                <li key={`${event.at}-${i}`}>
+                  <span className="history-kind">{t(`event_${event.kind}` as never)}</span>
+                  {event.kind === 'due' && event.value && <em>{relativeDay(event.value, lang)}</em>}
+                  {event.kind === 'priority' && event.value && <em>{t(`priority${['None', 'Low', 'Medium', 'High'][Number(event.value)]}` as never)}</em>}
+                  {event.kind === 'moved' && event.value && <em>{projects.find((x) => x.id === event.value)?.name ?? ''}</em>}
+                  {event.kind === 'tags' && event.value && <em>{event.value}</em>}
+                  <time>{commentStamp(event.at, lang)}</time>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
         <div className="block">

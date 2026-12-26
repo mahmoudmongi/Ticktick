@@ -7,6 +7,7 @@ import type {
 import { addDays, todayKey } from './lib/date';
 import { tr, type Key } from './i18n';
 import { mergeSnapshot } from './lib/merge';
+import { eventsForPatch, pushEvents } from './lib/history';
 import { parseTickTickCsv } from './lib/importCsv';
 import { PROJECT_COLORS, uid } from './lib/utils';
 import { attachmentError, deleteAttachmentFile, saveAttachment, type AttachmentErrorKey } from './lib/attachments';
@@ -377,6 +378,7 @@ export const useStore = create<State>()(
           title: input.title.trim(),
           notes: input.notes ?? '',
           createdAt: ts,
+          history: [{ at: ts, kind: 'created' }],
           due: input.due ?? null,
           time: input.time ?? null,
           priority: input.priority ?? 0,
@@ -401,9 +403,16 @@ export const useStore = create<State>()(
       },
 
       updateTask: (id, patch) =>
-        set((s) => ({
-          tasks: s.tasks.map((t) => (t.id === id ? { ...t, ...patch, updatedAt: now() } : t)),
-        })),
+        set((s) => {
+          const at = now();
+          return {
+            tasks: s.tasks.map((t) =>
+              t.id === id
+                ? { ...t, ...patch, updatedAt: at, history: pushEvents(t, eventsForPatch(patch, at)) }
+                : t,
+            ),
+          };
+        }),
 
       togglePin: (id) => {
         const task = get().tasks.find((x) => x.id === id);
