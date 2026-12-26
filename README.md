@@ -1,5 +1,9 @@
 # My ToDo List (مهام) — منظّم مهام بنمط TickTick (PWA)
 
+[![CI](https://github.com/mahmoudmongi/Ticktick/actions/workflows/ci.yml/badge.svg)](https://github.com/mahmoudmongi/Ticktick/actions/workflows/ci.yml)
+[![الترخيص MIT](https://img.shields.io/badge/license-MIT-green.svg)](./LICENSE)
+[![جاهز للتطوير](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](./CONTRIBUTING.md)
+
 تطبيق مهام يعمل **بدون إنترنت أولًا**، قابل للتثبيت على **الكمبيوتر والجوال**، مع **مزامنة ثنائية الاتجاه
 عبر Google Drive** و**نسخة احتياطية يومية** حتى لا تُفقد المهام أبدًا.
 
@@ -7,6 +11,7 @@
 - وضع فاتح وداكن.
 - كل شيء يعمل بلا شبكة؛ المزامنة تحدث عند توفرها.
 - نفس الكود يعمل كتطبيق سطح مكتب (Chrome/Edge) وكتطبيق جوال (أندرويد/آيفون).
+- **مفتوح المصدر تحت MIT** — أي حد يقدر يشتغل عليه ويستضيف نسخته، من غير أي حساب أو أسرار.
 
 ---
 
@@ -280,3 +285,25 @@ scripts/gen-icons.mjs     توليد أيقونات PNG بدون مكتبات خ
 
 - `/?reset=1` بيحط نسخة من البيانات المحفوظة في `maham-rescue-<time>` ويفتح التطبيق نضيف.
 - `/?reset=all` نفس الحاجة + يمسح كاش الـservice worker (لجهاز واقف على نسخة قديمة).
+
+---
+
+## المساهمة (لأي حد)
+
+المشروع مفتوح للكود من أي حد — مفيش شرط حساب ولا معرفة سابقة بالكود:
+
+```bash
+git clone https://github.com/mahmoudmongi/Ticktick.git
+cd Ticktick && npm install && npm run dev     # http://localhost:12000
+```
+
+- مش محتاج Cloudflare ولا Google عشان تطوّر: المزامنة اختيارية والتطبيق شغال محليًا بالكامل.
+- كل PR بيمشي على **CI** تلقائيًا: أنواع الواجهة + أنواع الـWorker + الاختبارات + بناء الإنتاج.
+- اقرأ [CONTRIBUTING.md](./CONTRIBUTING.md) قبل أول PR: قواعد الكود، مكان المنطق، وإزاي تفتح بلاغ.
+
+عايز تستضيف نسختك؟ اتبع قسم [النشر على GitHub ثم Cloudflare Pages](#النشر-على-github-ثم-cloudflare-pages)
+بمفاتيحك أنت — الخطوات مكتوبة لمن يحمل الحساب أول مرة.
+
+## الترخيص
+
+[MIT](./LICENSE) © 2026 Mahmoud Mongi — استخدم، عدّل، وانشر بحرية مع ذكر حقوق النشر.
