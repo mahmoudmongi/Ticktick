@@ -294,6 +294,55 @@ const handleFeed = async (url: URL): Promise<Response> => {
 };
 
 /** Codes are generated client-side (24 hex chars); anything else is a typo or a probe. */
+const TICKTICK_API = 'https://api.ticktick.com/open/v1';
+const TICKTICK_TOKEN = /^[A-Za-z0-9._~+/=-]{10,600}$/;
+
+/**
+ * Pulls a whole TickTick account (projects, inbox, notes) through their Open API and
+ * hands the JSON to the app, so nothing has to be found on a drive. The token is used
+ * for this one call and is never written anywhere.
+ */
+const handleTickTickImport = async (request: Request): Promise<Response> => {
+  if (request.method !== 'POST') return json({ error: 'method' }, 405);
+  let token = '';
+  try {
+    const body = (await request.json()) as { token?: string };
+    token = String(body.token ?? '').trim();
+  } catch {
+    return json({ error: 'bad-body' }, 400);
+  }
+  if (!TICKTICK_TOKEN.test(token)) return json({ error: 'bad-token' }, 400);
+
+  const auth = { authorization: `Bearer ${token}` };
+  const listResponse = await fetch(`${TICKTICK_API}/project?limit=200`, { headers: auth });
+  if (listResponse.status === 401 || listResponse.status === 403) return json({ error: 'unauthorized' }, 401);
+  if (!listResponse.ok) return json({ error: `ticktick-${listResponse.status}` }, 502);
+  const listed = (await listResponse.json()) as { id?: string }[];
+  const ids = ['inbox', ...listed.map((project) => project.id).filter((id): id is string => Boolean(id))].slice(0, 60);
+
+  const blocks: unknown[] = [];
+  for (let i = 0; i < ids.length; i += 5) {
+    const batch = ids.slice(i, i + 5);
+    const settled = await Promise.all(
+      batch.map(async (id) => {
+        try {
+          const response = await fetch(`${TICKTICK_API}/project/${encodeURIComponent(id)}/data`, { headers: auth });
+          return response.ok ? await response.json() : null;
+        } catch {
+          return null;
+        }
+      }),
+    );
+    blocks.push(...settled.filter(Boolean));
+  }
+  const inbox = blocks.find((block) => (block as { project?: { id?: string } }).project?.id === 'inbox');
+  return json({
+    projects: blocks.filter((block) => block !== inbox),
+    ...(inbox ? { inbox } : {}),
+    fetchedAt: Date.now(),
+  });
+};
+
 const VAULT_CODE = /^[a-z0-9]{12,64}$/i;
 const VAULT_MAX_BYTES = 4_000_000;
 
@@ -374,6 +423,13 @@ export default {
     if (url.pathname === '/api/ics') {
       try {
         return await handleFeed(url);
+      } catch (error) {
+        return json({ error: error instanceof Error ? error.message : 'error' }, 500);
+      }
+    }
+    if (url.pathname === '/api/ticktick/import') {
+      try {
+        return await handleTickTickImport(request);
       } catch (error) {
         return json({ error: error instanceof Error ? error.message : 'error' }, 500);
       }

@@ -290,6 +290,17 @@ const ar = {
   exportedCsvToast: 'تم تنزيل ملف CSV يفتح في TickTick أو Excel',
   importCsv: 'استيراد من TickTick (CSV)',
   importNotes: 'استيراد ملاحظات (ZIP / Markdown / JSON)',
+  ticktickImportTitle: 'استيراد من TickTick مباشرة (توكن)',
+  ticktickImportHint:
+    'من TickTick ويب: صورة حسابك ← الإعدادات ← الحساب ← API Token ← إنشاء ونسخ. التوكن بيستخدم مرة واحدة وبيتقرأ من السيرفر ومش بيتخزن.',
+  ticktickImportPlaceholder: 'الصق التوكن هنا',
+  ticktickImportBtn: 'اسحب بياناتي',
+  ticktickImportBusy: 'بسحب…',
+  ticktickImportDone: 'تم استيراد {t} مهمة و {n} ملاحظة',
+  ticktickImportEmpty: 'مفيش مهام ولا ملاحظات في الحساب',
+  ticktickImportDenied: 'التوكن مرفوض — اعمل واحد جديد من إعدادات TickTick',
+  ticktickImportFailed: 'مش قادر أوصل لـTickTick، جرّب تاني',
+
   importNotesDone: 'تم استيراد {n} ملاحظة',
   importNotesHint:
     'يقبل: ZIP فيه ملفات .md أو .html أو .txt، أو ملف Markdown واحد، أو JSON ملاحظات (TickTick/Notion/EverNote)، أو CSV فيه عنوان ومحتوى. المجلد في المسار يتحول لمجلد ملاحظات.',
@@ -898,6 +909,17 @@ const en: Record<Key, string> = {
   exportedCsvToast: 'The CSV opens in TickTick or Excel',
   importCsv: 'Import from TickTick (CSV)',
   importNotes: 'Import notes (ZIP / Markdown / JSON)',
+  ticktickImportTitle: 'Import from TickTick directly (API token)',
+  ticktickImportHint:
+    'In the TickTick web app: avatar → Settings → Account → API Token → create and copy. The token is used once, read by the server, and never stored.',
+  ticktickImportPlaceholder: 'Paste the token here',
+  ticktickImportBtn: 'Pull my data',
+  ticktickImportBusy: 'Pulling…',
+  ticktickImportDone: 'Imported {t} tasks and {n} notes',
+  ticktickImportEmpty: 'No tasks or notes found in the account',
+  ticktickImportDenied: 'That token was refused — create a new one in TickTick',
+  ticktickImportFailed: 'Could not reach TickTick, try again',
+
   importNotesDone: 'Imported {n} notes',
   importNotesHint:
     'Accepts a ZIP of .md/.html/.txt files, a single Markdown file, a notes JSON export (TickTick/Notion/EverNote) or a CSV with a title and a body column. A folder in the path becomes a notes folder.',

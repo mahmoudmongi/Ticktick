@@ -10,6 +10,8 @@ import { mergeSnapshot } from './lib/merge';
 import { eventsForPatch, pushEvents } from './lib/history';
 import { parseTickTickCsv } from './lib/importCsv';
 import type { ImportedNote } from './lib/importNotes';
+import type { ImportedTask } from './lib/importCsv';
+import { parseTickTickApi, type TickTickApiPayload } from './lib/importTickTickApi';
 import { PROJECT_COLORS, uid } from './lib/utils';
 import { attachmentError, deleteAttachmentFile, saveAttachment, type AttachmentErrorKey } from './lib/attachments';
 import { forgetAttachment } from './lib/attachmentSync';
@@ -252,6 +254,10 @@ interface State {
   importTickTickCsv: (text: string) => number;
   /** imports notes from any supported export; returns how many notes landed */
   importNotes: (notes: ImportedNote[]) => number;
+  /** creates the lists and tasks of an imported file; returns how many tasks landed */
+  importTasks: (rows: ImportedTask[]) => number;
+  /** pulls a whole TickTick account through the Worker and stores it */
+  importTickTickApi: (payload: TickTickApiPayload) => { tasks: number; notes: number };
   applySnapshot: (snap: Snapshot) => void;
   snapshot: () => Snapshot;
   resetAll: () => void;
@@ -946,8 +952,9 @@ export const useStore = create<State>()(
         set((s) => ({ settings: { ...s.settings, syncCode: code ?? undefined }, codeSyncAt: code ? s.codeSyncAt : null })),
       setBuiltinClientId: (id) => set({ builtinClientId: id }),
 
-      importTickTickCsv: (text) => {
-        const rows = parseTickTickCsv(text);
+      importTickTickCsv: (text) => get().importTasks(parseTickTickCsv(text)),
+
+      importTasks: (rows) => {
         if (!rows.length) return 0;
         const state = get();
         const byName = new Map(state.projects.filter((p) => !p.deletedAt).map((p) => [p.name.trim(), p.id]));
@@ -1007,6 +1014,11 @@ export const useStore = create<State>()(
         }));
         set((s) => ({ notes: [...notes, ...s.notes], noteFolders: folders }));
         return notes.length;
+      },
+
+      importTickTickApi: (payload) => {
+        const parsed = parseTickTickApi(payload);
+        return { tasks: get().importTasks(parsed.tasks), notes: get().importNotes(parsed.notes) };
       },
 
       applySnapshot: (snap) =>

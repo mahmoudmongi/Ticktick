@@ -28,6 +28,7 @@ import { listBackups, restoreBackup, type DriveFile } from '../lib/drive';
 import { downloadFile } from '../lib/utils';
 import { toTickTickCsv } from '../lib/exportCsv';
 import { importNotesFromFile } from '../lib/importNotes';
+import { pullTickTick } from '../lib/ticktickPull';
 import { authErrorKey } from '../lib/errorText';
 import { cn } from '../lib/utils';
 import { cleanSyncCode, newSyncCode } from '../lib/vault';
@@ -339,6 +340,31 @@ const copyCode = async (value: string) => {
       toast(t('shareFailed'), { tone: 'danger' });
     } finally {
       setSharing(false);
+    }
+  };
+
+  const [tickToken, setTickToken] = useState('');
+  const [tickBusy, setTickBusy] = useState(false);
+  const [tickError, setTickError] = useState<string | null>(null);
+
+  const pullFromTickTick = async () => {
+    if (!tickToken.trim() || tickBusy) return;
+    setTickBusy(true);
+    setTickError(null);
+    try {
+      const payload = await pullTickTick(tickToken);
+      const { tasks, notes } = useStore.getState().importTickTickApi(payload);
+      if (tasks || notes) {
+        toast(t('ticktickImportDone', { t: tasks, n: notes }), { tone: 'success' });
+        setTickToken('');
+      } else {
+        setTickError(t('ticktickImportEmpty'));
+      }
+    } catch (error) {
+      const code = error instanceof Error ? error.message : '';
+      setTickError(code === 'unauthorized' ? t('ticktickImportDenied') : t('ticktickImportFailed'));
+    } finally {
+      setTickBusy(false);
     }
   };
 
@@ -859,6 +885,30 @@ const copyCode = async (value: string) => {
 
           <section className="set-section" data-key="data">
             <h3>{t('dataTitle')}</h3>
+            <div className="tick-pull">
+              <p className="set-hint">
+                <strong>{t('ticktickImportTitle')}</strong>
+              </p>
+              <div className="tick-pull-row">
+                <input
+                  className="input"
+                  type="password"
+                  dir="ltr"
+                  autoComplete="off"
+                  placeholder={t('ticktickImportPlaceholder')}
+                  value={tickToken}
+                  onChange={(e) => setTickToken(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') void pullFromTickTick();
+                  }}
+                />
+                <button className="btn btn-primary sm" type="button" disabled={tickBusy || !tickToken.trim()} onClick={() => void pullFromTickTick()}>
+                  {tickBusy ? <RefreshCw size={14} className="spin" /> : <CloudDownload size={14} />} {tickBusy ? t('ticktickImportBusy') : t('ticktickImportBtn')}
+                </button>
+              </div>
+              <p className="set-hint">{t('ticktickImportHint')}</p>
+              {tickError ? <p className="set-hint danger">{tickError}</p> : null}
+            </div>
             <div className="set-actions">
               <button
                 className="btn btn-ghost sm"

@@ -2111,3 +2111,22 @@ input, select, textarea { font: inherit; color: inherit; }
   .page-head { margin-bottom: 6px !important; }
   a[href]::after { content: ''; }
 }
+
+.tick-pull {
+  border: 1px solid var(--line, #e4e4e7);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  background: var(--surface-2, rgba(0, 0, 0, 0.02));
+}
+.tick-pull-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.tick-pull-row .input {
+  flex: 1;
+}
+.set-hint.danger {
+  color: var(--danger, #dc2626);
+}
