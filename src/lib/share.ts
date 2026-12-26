@@ -65,7 +65,7 @@ export const buildSharePayload = (
   const projects = snapshot.projects.filter((p) => !p.deletedAt);
   const projectName = new Map(projects.map((p) => [p.id, p.name]));
   const tasks = snapshot.tasks
-    .filter((t) => !t.deletedAt && !t.completed)
+    .filter((t) => !t.deletedAt && !t.completed && !t.wontDo)
     .slice(0, MAX_SHARE_TASKS)
     .map<ShareTask>((task: Task) => ({
       t: task.title,

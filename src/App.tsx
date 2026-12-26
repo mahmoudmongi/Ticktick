@@ -55,7 +55,7 @@ export default function App() {
 
   useEffect(() => {
     const today = todayKey();
-    const open = tasks.filter((task) => !task.deletedAt && !task.completed && task.due && task.due <= today).length;
+    const open = tasks.filter((task) => !task.deletedAt && !task.completed && !task.wontDo && task.due && task.due <= today).length;
     const badge = navigator as Navigator & {
       setAppBadge?: (value?: number) => Promise<void>;
       clearAppBadge?: () => Promise<void>;
@@ -85,7 +85,7 @@ export default function App() {
     const taskParam = params.get('task');
     if (taskParam) selectTask(taskParam);
     const v = params.get('view');
-    const smart = ['inbox', 'today', 'next7', 'all', 'completed', 'trash', 'calendar', 'board', 'matrix', 'focus', 'habits', 'timeline', 'stats', 'countdown', 'notes'];
+    const smart = ['inbox', 'today', 'next7', 'all', 'completed', 'wontdo', 'trash', 'calendar', 'board', 'matrix', 'focus', 'habits', 'timeline', 'stats', 'countdown', 'notes'];
     if (v && smart.includes(v)) setView({ type: 'smart', id: v as never });
     if (v === 'project' && params.get('project')) setView({ type: 'project', id: params.get('project')! });
     if (v === 'tag' && params.get('tag')) setView({ type: 'tag', id: params.get('tag')! });
@@ -246,6 +246,8 @@ export default function App() {
         return { title: t('all'), sub: t('nTasks', { n: open.length }) };
       case 'completed':
         return { title: t('completed'), sub: t('completedSub', { n: alive.filter((x) => x.completed).length }) };
+      case 'wontdo':
+        return { title: t('wontDoGroup'), sub: t('nTasks', { n: alive.filter((x) => x.wontDo).length }) };
       case 'trash':
         return { title: t('trash'), sub: t('nTasks', { n: tasks.filter((x) => x.deletedAt).length }) };
       case 'calendar':
@@ -273,8 +275,8 @@ export default function App() {
     view.type === 'project' ||
     view.type === 'tag' ||
     view.type === 'filter' ||
-    (view.type === 'smart' && ['inbox', 'today', 'next7', 'all', 'completed', 'trash'].includes(view.id));
-  const showQuickAdd = view.type !== 'smart' || !['calendar', 'board', 'matrix', 'focus', 'habits', 'stats', 'timeline', 'countdown', 'notes', 'trash', 'completed'].includes(view.id);
+    (view.type === 'smart' && ['inbox', 'today', 'next7', 'all', 'completed', 'wontdo', 'trash'].includes(view.id));
+  const showQuickAdd = view.type !== 'smart' || !['calendar', 'board', 'matrix', 'focus', 'habits', 'stats', 'timeline', 'countdown', 'notes', 'trash', 'completed', 'wontdo'].includes(view.id);
 
   if (mini) {
     return (

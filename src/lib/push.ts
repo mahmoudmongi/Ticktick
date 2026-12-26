@@ -16,6 +16,10 @@ export interface PushItem {
   url: string;
   kind?: 'task' | 'habit' | 'digest';
   ref?: string;
+  /** minutes between re-notifications until the task is completed */
+  repeat?: number;
+  /** stop repeating after this timestamp */
+  until?: number;
 }
 
 export interface PushOptions {
@@ -127,7 +131,7 @@ export const buildPushItems = (tasks: Task[], projects: Project[], options: Push
   const items: PushItem[] = [];
 
   for (const task of tasks) {
-    if (task.deletedAt || task.completed || !task.due) continue;
+    if (task.deletedAt || task.completed || task.wontDo || !task.due) continue;
     if (task.due < today && !task.time) continue;
 
     const base = new Date(`${task.due}T${task.time || '09:00'}`);
@@ -147,6 +151,8 @@ export const buildPushItems = (tasks: Task[], projects: Project[], options: Push
         url: `/?task=${task.id}`,
         kind: 'task',
         ref: task.id,
+        repeat: task.reminderRepeat,
+        until: task.reminderRepeat ? base.getTime() + 24 * 3_600_000 : undefined,
       });
     }
   }
@@ -183,7 +189,7 @@ export const buildPushItems = (tasks: Task[], projects: Project[], options: Push
       ).padStart(2, '0')}`;
       const at = new Date(`${key}T${digestTime}`).getTime();
       if (at > now + 15_000 && at <= horizon) {
-        const due = tasks.filter((task) => !task.deletedAt && !task.completed && task.due === key);
+        const due = tasks.filter((task) => !task.deletedAt && !task.completed && !task.wontDo && task.due === key);
         if (due.length) {
           const urgent = due.filter((task) => task.priority >= 3).length;
           const body =

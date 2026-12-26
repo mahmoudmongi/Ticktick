@@ -1,6 +1,7 @@
 import type { DragEvent } from 'react';
 import {
   AlignLeft,
+  Ban,
   Bell,
   Check,
   ChevronDown,
@@ -55,6 +56,7 @@ export const TaskRow = ({
   const t = useT();
   const lang = useStore((s) => s.settings.lang);
   const toggleTask = useStore((s) => s.toggleTask);
+  const toggleWontDo = useStore((s) => s.toggleWontDo);
   const toggleSubtask = useStore((s) => s.toggleSubtask);
   const deleteTask = useStore((s) => s.deleteTask);
   const restoreTask = useStore((s) => s.restoreTask);
@@ -80,6 +82,7 @@ export const TaskRow = ({
       className={cn(
         'task-row',
         task.completed && 'is-done',
+        task.wontDo && 'is-wont',
         overdue && 'is-overdue',
         trashMode && 'is-trash',
         selectMode && 'is-selectable',
@@ -243,17 +246,31 @@ export const TaskRow = ({
             </button>
           </>
         ) : (
-          <button
-            className="icon-btn sm"
-            onClick={(e) => {
-              e.stopPropagation();
-              handleDelete();
-            }}
-            title={t('delete')}
-            type="button"
-          >
-            <Trash2 size={14} />
-          </button>
+          <>
+            <button
+              className={cn('icon-btn sm', task.wontDo && 'is-active')}
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleWontDo(task.id);
+              }}
+              title={t(task.wontDo ? 'clearWontDo' : 'markWontDo')}
+              aria-label={t(task.wontDo ? 'clearWontDo' : 'markWontDo')}
+              type="button"
+            >
+              <Ban size={14} />
+            </button>
+            <button
+              className="icon-btn sm"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleDelete();
+              }}
+              title={t('delete')}
+              type="button"
+            >
+              <Trash2 size={14} />
+            </button>
+          </>
         )}
       </div>
     </div>

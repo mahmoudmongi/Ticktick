@@ -66,7 +66,7 @@ export const FocusView = () => {
   const stats = useMemo(() => focusStats(sessions), [sessions]);
   const max = Math.max(25, ...stats.days.map((d) => d.minutes));
   const openTasks = useMemo(
-    () => live(tasks).filter((x) => !x.completed && (!x.due || x.due <= todayKey())).slice(0, 12),
+    () => live(tasks).filter((x) => !x.completed && !x.wontDo && (!x.due || x.due <= todayKey())).slice(0, 12),
     [tasks],
   );
   const activeTask = tasks.find((x) => x.id === taskId) ?? null;

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { groupTasks, selectViewTasks } from './select.ts';
+import { groupTasks, isOverdue, selectViewTasks } from './select.ts';
 import { addDays, todayKey } from './date.ts';
 
 // computed per run: the buckets are relative to the real current day
@@ -35,6 +35,24 @@ test('selectViewTasks keeps only open tasks for the all view', () => {
     selectViewTasks(tasks, view).map((x) => x.id),
     ['a'],
   );
+});
+
+test("won't-do tasks leave the open lists but get their own view", () => {
+  const tasks = [task('open'), task('nope', { wontDo: true }), task('done', { completed: true })];
+  assert.deepEqual(
+    selectViewTasks(tasks, view).map((x) => x.id),
+    ['open'],
+  );
+  assert.deepEqual(
+    selectViewTasks(tasks, { type: 'smart', id: 'wontdo' }).map((x) => x.id),
+    ['nope'],
+  );
+});
+
+test("won't-do tasks are not counted as overdue", () => {
+  const yesterday = addDays(todayKey(), -1);
+  assert.equal(isOverdue(task('a', { due: yesterday })), true);
+  assert.equal(isOverdue(task('b', { due: yesterday, wontDo: true })), false);
 });
 
 test('groups by priority with the highest bucket first', () => {

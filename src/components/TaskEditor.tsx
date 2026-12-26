@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Ban,
   Bell,
   CalendarDays,
   Check,
@@ -8,6 +9,7 @@ import {
   ListChecks,
   Plus,
   Repeat,
+  RotateCw,
   Tag,
   Timer,
   Trash2,
@@ -38,6 +40,7 @@ export const TaskEditor = () => {
   const lang = useStore((s) => s.settings.lang);
   const updateTask = useStore((s) => s.updateTask);
   const toggleTask = useStore((s) => s.toggleTask);
+  const toggleWontDo = useStore((s) => s.toggleWontDo);
   const deleteTask = useStore((s) => s.deleteTask);
   const duplicateTask = useStore((s) => s.duplicateTask);
   const addTemplate = useStore((s) => s.addTemplate);
@@ -110,6 +113,15 @@ export const TaskEditor = () => {
           type="button"
         >
           <Check size={14} strokeWidth={3.2} />
+        </button>
+        <button
+          className={cn('chip', task.wontDo && 'is-active')}
+          onClick={() => toggleWontDo(task.id)}
+          title={t(task.wontDo ? 'clearWontDo' : 'markWontDo')}
+          type="button"
+        >
+          <Ban size={12} />
+          {t('wontDo')}
         </button>
         <select
           className="detail-project"
@@ -370,6 +382,27 @@ export const TaskEditor = () => {
                   </option>
                 ))}
               </select>
+            </div>
+          </div>
+
+          <div className="attr-row">
+            <span className="attr-icon">
+              <RotateCw size={16} />
+            </span>
+            <span className="attr-label">{t('repeatReminder')}</span>
+            <div className="attr-control">
+              <select
+                className="input select"
+                value={task.reminderRepeat ?? 0}
+                aria-label={t('repeatReminder')}
+                onChange={(e) => patch({ reminderRepeat: Number(e.target.value) || undefined })}
+              >
+                <option value={0}>{t('repeatOff')}</option>
+                <option value={10}>{t('every10')}</option>
+                <option value={30}>{t('every30')}</option>
+                <option value={60}>{t('every60')}</option>
+              </select>
+              {!!task.reminderRepeat && <span className="attr-hint">{t('repeatReminderHint')}</span>}
             </div>
           </div>
 

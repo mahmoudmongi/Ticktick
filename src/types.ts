@@ -51,6 +51,10 @@ export interface Task extends Syncable {
   comments?: TaskComment[];
   /** pinned tasks float to the top of their column */
   pinned?: boolean;
+  /** consciously abandoned: kept for the record, hidden from the open lists */
+  wontDo?: boolean;
+  /** re-notify every N minutes until the task is completed (constant reminder) */
+  reminderRepeat?: number;
   /** optional start of a multi-day task (dateKey) */
   start?: string | null;
   /** planned length in minutes, used by the calendar */
@@ -130,7 +134,7 @@ export interface Settings {
   /** keep finished tasks visible inside their list */
   showCompleted?: boolean;
   accent: 'indigo' | 'blue' | 'teal' | 'rose' | 'amber';
-  boardGroup: 'priority' | 'project';
+  boardGroup: 'priority' | 'project' | 'tag' | 'due';
   pushEnabled?: boolean;
   /** HH:MM morning digest of the day's tasks; empty means off */
   digestTime?: string | null;
@@ -199,6 +203,7 @@ export type SmartId =
   | 'next7'
   | 'all'
   | 'completed'
+  | 'wontdo'
   | 'trash'
   | 'calendar'
   | 'board'

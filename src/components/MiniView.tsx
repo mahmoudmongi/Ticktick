@@ -21,7 +21,7 @@ export const MiniView = ({ onOpen }: { onOpen: () => void }) => {
     const live = tasks.filter((task) => !task.deletedAt && task.due && task.due <= today);
     return {
       open: live
-        .filter((task) => !task.completed)
+        .filter((task) => !task.completed && !task.wontDo)
         .sort((a, b) => (a.due! < b.due! ? -1 : a.due! > b.due! ? 1 : (a.time ?? '99') < (b.time ?? '99') ? -1 : 1)),
       done: live.filter((task) => task.completed).length,
     };

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   AlignHorizontalDistributeCenter,
+  Ban,
   BarChart3,
   CalendarClock,
   CalendarDays,
@@ -63,7 +64,7 @@ export const Sidebar = ({ open, onClose, onOpenSettings, onOpenSync }: Props) =>
   const [editingFilter, setEditingFilter] = useState<SavedFilter | null>(null);
 
   const counts = useMemo(() => {
-    const alive = live(tasks).filter((x) => !x.completed);
+    const alive = live(tasks).filter((x) => !x.completed && !x.wontDo);
     const t0 = todayKey();
     return {
       inbox: alive.filter((x) => x.projectId === INBOX).length,
@@ -73,6 +74,7 @@ export const Sidebar = ({ open, onClose, onOpenSettings, onOpenSync }: Props) =>
       byProject: (id: string) => alive.filter((x) => x.projectId === id).length,
       notes: live(useStore.getState().notes).length,
       completed: live(tasks).filter((x) => x.completed).length,
+      wontDo: live(tasks).filter((x) => x.wontDo).length,
       trash: tasks.filter((x) => x.deletedAt).length,
     };
   }, [tasks]);
@@ -330,6 +332,9 @@ export const Sidebar = ({ open, onClose, onOpenSettings, onOpenSync }: Props) =>
       <div className="nav-block footer-nav">
         {navItem('completed', t('completed'), <CheckCircle2 size={17} />, counts.completed, isActive('smart', 'completed'), () =>
           go({ type: 'smart', id: 'completed' }),
+        )}
+        {navItem('wontdo', t('wontDoGroup'), <Ban size={17} />, counts.wontDo, isActive('smart', 'wontdo'), () =>
+          go({ type: 'smart', id: 'wontdo' }),
         )}
         {navItem('trash', t('trash') as never, <Trash2 size={17} />, counts.trash, isActive('smart', 'trash'), () =>
           go({ type: 'smart', id: 'trash' }),

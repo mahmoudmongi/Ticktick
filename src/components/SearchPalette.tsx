@@ -42,7 +42,7 @@ export const SearchPalette = ({ open, onClose }: { open: boolean; onClose: () =>
       .slice(0, 4)
       .map((p) => ({ kind: 'project', id: p.id, label: p.name, sub: t('projectsGroup'), color: p.color, icon: p.icon }));
     const taskItems: Item[] = live(tasks)
-      .filter((x) => !x.completed)
+      .filter((x) => !x.completed && !x.wontDo)
       .filter((x) => !query || x.title.toLowerCase().includes(query) || x.notes.toLowerCase().includes(query) || x.tags.some((tag) => tag.toLowerCase().includes(query)))
       .slice(0, 8)
       .map((x) => ({

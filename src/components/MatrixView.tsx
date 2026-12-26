@@ -30,7 +30,7 @@ export const MatrixView = () => {
   ];
 
   const buckets = useMemo(() => {
-    const alive = live(tasks).filter((x) => !x.completed);
+    const alive = live(tasks).filter((x) => !x.completed && !x.wontDo);
     const map = new Map<Priority, typeof alive>();
     for (const p of [0, 1, 2, 3] as Priority[]) {
       map.set(

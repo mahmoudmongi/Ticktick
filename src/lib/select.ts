@@ -6,7 +6,11 @@ export type Group = { id: string; label: string; tone?: 'danger' | 'muted'; task
 
 export const live = <T extends { deletedAt: number | null }>(arr: T[]) => arr.filter((x) => !x.deletedAt);
 
-export const isOverdue = (task: Task) => !task.completed && !!task.due && task.due < todayKey();
+export const isOverdue = (task: Task) =>
+  !task.completed && !task.wontDo && !!task.due && task.due < todayKey();
+
+/** open = live, unfinished and not abandoned */
+export const isOpen = (task: Task) => !task.completed && !task.wontDo;
 
 export const compareTasks = (sort: Settings['sort']) => (a: Task, b: Task) => {
   if (sort === 'priority') {
@@ -24,19 +28,20 @@ export const compareTasks = (sort: Settings['sort']) => (a: Task, b: Task) => {
 export const selectViewTasks = (tasks: Task[], view: View): Task[] => {
   const t = todayKey();
   const alive = live(tasks);
-  if (view.type === 'project') return alive.filter((x) => !x.completed && x.projectId === view.id);
-  if (view.type === 'tag') return alive.filter((x) => !x.completed && x.tags.includes(view.id));
+  if (view.type === 'project') return alive.filter((x) => isOpen(x) && x.projectId === view.id);
+  if (view.type === 'tag') return alive.filter((x) => isOpen(x) && x.tags.includes(view.id));
   switch (view.id) {
     case 'inbox':
-      return alive.filter((x) => !x.completed && x.projectId === INBOX);
+      return alive.filter((x) => isOpen(x) && x.projectId === INBOX);
     case 'today':
-      return alive.filter((x) => !x.completed && !!x.due && x.due <= t);
+      return alive.filter((x) => isOpen(x) && !!x.due && x.due <= t);
     case 'next7':
-      return alive.filter((x) => !x.completed && !!x.due && x.due >= t && x.due <= addDays(t, 6));
+      return alive.filter((x) => isOpen(x) && !!x.due && x.due >= t && x.due <= addDays(t, 6));
     case 'all':
-      return alive.filter((x) => !x.completed);
+      return alive.filter(isOpen);
     case 'completed':
-      return alive.filter((x) => x.completed);
+    case 'wontdo':
+      return alive.filter((x) => (view.id === 'wontdo' ? x.wontDo : x.completed));
     case 'trash':
       return tasks.filter((x) => !!x.deletedAt);
     default:
@@ -172,7 +177,7 @@ export const groupTasks = (
 export const tagCounts = (tasks: Task[]) => {
   const map = new Map<string, number>();
   for (const task of live(tasks)) {
-    if (task.completed) continue;
+    if (task.completed || task.wontDo) continue;
     for (const tag of task.tags) map.set(tag, (map.get(tag) ?? 0) + 1);
   }
   return [...map.entries()].sort((a, b) => b[1] - a[1]);

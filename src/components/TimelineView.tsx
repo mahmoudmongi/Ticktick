@@ -43,7 +43,7 @@ export const TimelineView = () => {
   );
 
   const columns = useMemo(() => {
-    const open = live(tasks).filter((x) => !x.completed);
+    const open = live(tasks).filter((x) => !x.completed && !x.wontDo);
     return days.map((key) => ({
       key,
       items: open

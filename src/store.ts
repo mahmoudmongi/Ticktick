@@ -170,6 +170,7 @@ interface State {
   updateTask: (id: string, patch: Partial<Task>) => void;
   toggleTask: (id: string) => void;
   togglePin: (id: string) => void;
+  toggleWontDo: (id: string) => void;
   toggleSubtask: (taskId: string, subtaskId: string) => void;
   deleteTask: (id: string) => void;
   restoreTask: (id: string) => void;
@@ -368,6 +369,13 @@ export const useStore = create<State>()(
       togglePin: (id) => {
         const task = get().tasks.find((x) => x.id === id);
         if (task) get().updateTask(id, { pinned: !task.pinned });
+      },
+
+      toggleWontDo: (id) => {
+        const task = get().tasks.find((x) => x.id === id);
+        if (!task) return;
+        const wontDo = !task.wontDo;
+        get().updateTask(id, wontDo ? { wontDo, completed: false, completedAt: null } : { wontDo });
       },
 
       toggleSubtask: (taskId, subtaskId) => {

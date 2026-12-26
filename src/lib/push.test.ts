@@ -118,3 +118,22 @@ test('quiet hours hold back reminders except ones the user snoozed', () => {
   assert.equal(inQuietHours(at('12:00'), quiet), false);
   assert.equal(inQuietHours(at('23:30'), { from: '09:00', to: '09:00' }), false);
 });
+
+test('a constant reminder carries its repeat interval and a 24h stop', () => {
+  const at = new Date(`${addDays(todayKey(), 1)}T09:00`);
+  const items = buildPushItems([task('a', { due: addDays(todayKey(), 1), reminderRepeat: 30 })], [], {
+    lang: 'en',
+    now: at.getTime() - 3_600_000,
+  });
+  assert.equal(items.length, 1);
+  assert.equal(items[0].repeat, 30);
+  assert.equal(items[0].until, at.getTime() + 24 * 3_600_000);
+});
+
+test("won't-do tasks are never pushed", () => {
+  const items = buildPushItems([task('a', { due: addDays(todayKey(), 1), wontDo: true })], [], {
+    lang: 'en',
+    now: Date.now(),
+  });
+  assert.equal(items.length, 0);
+});

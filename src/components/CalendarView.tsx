@@ -232,7 +232,7 @@ export const CalendarView = () => {
           const inMonth = d[1] - 1 === cursor.m;
           const isToday = key === todayKey();
           const list = byDay.get(key) ?? [];
-          const open = list.filter((x) => !x.completed);
+          const open = list.filter((x) => !x.completed && !x.wontDo);
           return (
             <button
               key={key}
@@ -284,7 +284,7 @@ export const CalendarView = () => {
       {mode === 'week' && (
         <div className="cal-week">
           {weekKeys.map((key) => {
-            const list = (byDay.get(key) ?? []).filter((x) => !x.completed);
+            const list = (byDay.get(key) ?? []).filter((x) => !x.completed && !x.wontDo);
             const done = (byDay.get(key) ?? []).length - list.length;
             return (
               <div

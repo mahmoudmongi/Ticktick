@@ -205,10 +205,12 @@ const handleApi = async (request: Request, env: Env, url: URL) => {
     const existing = await readRecord(env, deviceId);
     if (!existing) return json({ error: 'unknown-device' }, 404);
     const keep = new Set(items.map((item) => `${item.id}@${item.at}`));
+    // keep the repeats the cron queued so a client refresh does not silence them
+    const queued = existing.items.filter((item) => item.repeat && item.at > Date.now());
     await writeRecord(env, deviceId, {
       ...existing,
       updatedAt: Date.now(),
-      items: items.slice(0, 400),
+      items: [...items, ...queued].slice(0, 400),
       sent: existing.sent.filter((key) => keep.has(key)).slice(-400),
     });
     return json({ ok: true, count: items.length });
@@ -311,6 +313,16 @@ export default {
           break;
         }
         record.sent.push(`${item.id}@${item.at}`);
+
+        // constant reminder: queue the next nudge while the task stays open
+        const repeat = Number(item.repeat ?? 0);
+        if (repeat > 0) {
+          const next = item.at + repeat * 60_000;
+          const until = Number(item.until ?? 0);
+          if (next > now && (!until || next <= until)) {
+            record.items.push({ ...item, id: `${item.id}:r${next}`, at: next });
+          }
+        }
       }
 
       if (stale) {
