@@ -28,8 +28,14 @@ export const nextOccurrence = (task: Task): string => {
       }
       return addDays(base, 7);
     }
-    case 'monthly':
-      return addMonths(base, 1);
+    case 'monthly': {
+      const wanted = task.repeatDay && task.repeatDay > 0 ? task.repeatDay : fromKey(base).getDate();
+      const shifted = addMonths(base, 1);
+      const target = fromKey(shifted);
+      const last = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+      target.setDate(Math.min(wanted, last));
+      return `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, '0')}-${String(target.getDate()).padStart(2, '0')}`;
+    }
     case 'yearly':
       return addMonths(base, 12);
     case 'custom': {

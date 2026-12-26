@@ -5,6 +5,7 @@ import { cn, HABIT_COLORS, HABIT_ICONS } from '../lib/utils';
 import { allDayNames, todayKey } from '../lib/date';
 import { habitMonth, habitMonthRate, habitStreak, habitWeek, habitWeekCount, live } from '../lib/select';
 import { EntityIcon, Modal } from './ui';
+import { HabitDetail } from './HabitDetail';
 
 export const HabitsView = () => {
   const t = useT();
@@ -24,6 +25,7 @@ export const HabitsView = () => {
   const [target, setTarget] = useState(5);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
 
   const alive = useMemo(() => live(habits), [habits]);
   const dayLetters = useMemo(() => {
@@ -91,7 +93,9 @@ export const HabitsView = () => {
                   <EntityIcon name={habit.icon} size={17} />
                 </span>
                 <div className="habit-title">
-                  <h3>{habit.name}</h3>
+                  <button className="habit-name" onClick={() => setDetailId(habit.id)} type="button">
+                    {habit.name}
+                  </button>
                   <span className="habit-target">{t('targetPerWeek', { n: habit.target })}</span>
                 </div>
                 <button className="icon-btn sm" onClick={() => openEditor(habit)} type="button" aria-label={t('edit')}>
@@ -108,7 +112,7 @@ export const HabitsView = () => {
                 <span>{t('days')}</span>
               </div>
 
-              <div className="habit-month" aria-hidden>
+              <div className="habit-month" onClick={() => setDetailId(habit.id)} role="presentation">
                 {habitMonth(habit, weekStart).map((cell) => (
                   <span
                     key={cell.key}
@@ -169,6 +173,8 @@ export const HabitsView = () => {
           );
         })}
       </div>
+
+      <HabitDetail habitId={detailId} onClose={() => setDetailId(null)} />
 
       <Modal
         open={creating}

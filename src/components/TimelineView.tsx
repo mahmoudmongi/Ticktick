@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useStore, useT } from '../store';
 import { cn, PRIORITY_META } from '../lib/utils';
@@ -15,7 +15,26 @@ export const TimelineView = () => {
   const projects = useStore((s) => s.projects);
   const selectTask = useStore((s) => s.selectTask);
   const toggleTask = useStore((s) => s.toggleTask);
+  const updateTask = useStore((s) => s.updateTask);
   const [offset, setOffset] = useState(0);
+  const [hoverDay, setHoverDay] = useState<string | null>(null);
+  const dragged = useRef<string | null>(null);
+
+  const dayDelta = (from: string, to: string) => {
+    const ms = new Date(to).getTime() - new Date(from).getTime();
+    return Math.round(ms / 86_400_000);
+  };
+
+  const moveTo = (taskId: string, target: string) => {
+    const task = tasks.find((x) => x.id === taskId);
+    if (!task || !task.due) return;
+    const delta = dayDelta(task.due, target);
+    if (!delta) return;
+    updateTask(taskId, {
+      due: target,
+      ...(task.start ? { start: addDays(task.start, delta) } : {}),
+    });
+  };
 
   const today = todayKey();
   const days = useMemo(
@@ -63,7 +82,23 @@ export const TimelineView = () => {
         {columns.map(({ key, items }) => {
           const day = new Date(key);
           return (
-            <section key={key} className={cn('timeline-col', key === today && 'is-today')}>
+            <section
+              key={key}
+              className={cn('timeline-col', key === today && 'is-today', hoverDay === key && 'is-drop')}
+              onDragOver={(e) => {
+                if (!dragged.current) return;
+                e.preventDefault();
+                setHoverDay(key);
+              }}
+              onDragLeave={() => setHoverDay((cur) => (cur === key ? null : cur))}
+              onDrop={(e) => {
+                e.preventDefault();
+                const id = dragged.current;
+                dragged.current = null;
+                setHoverDay(null);
+                if (id) moveTo(id, key);
+              }}
+            >
               <header>
                 <span className="tl-weekday">{dayName(day.getDay(), lang, true)}</span>
                 <strong>{day.getDate()}</strong>
@@ -79,6 +114,14 @@ export const TimelineView = () => {
                       key={task.id}
                       className={cn('tl-card', starts && 'is-start', ends && 'is-end')}
                       style={{ ['--pc' as string]: project?.color ?? PRIORITY_META[task.priority].color }}
+                      draggable
+                      onDragStart={() => {
+                        dragged.current = task.id;
+                      }}
+                      onDragEnd={() => {
+                        dragged.current = null;
+                        setHoverDay(null);
+                      }}
                     >
                       <button className="tl-title" onClick={() => selectTask(task.id)} type="button">
                         {task.title}

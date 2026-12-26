@@ -1,0 +1,121 @@
+import { useMemo, useState } from 'react';
+import { Check, ChevronLeft, ChevronRight, Flame } from 'lucide-react';
+import { useStore, useT } from '../store';
+import { cn } from '../lib/utils';
+import { allDayNames, fromKey, monthMatrix, monthName, todayKey } from '../lib/date';
+import { habitStreak } from '../lib/select';
+import { EntityIcon, Modal } from './ui';
+
+export const HabitDetail = ({ habitId, onClose }: { habitId: string | null; onClose: () => void }) => {
+  const t = useT();
+  const lang = useStore((s) => s.settings.lang);
+  const weekStart = useStore((s) => s.settings.weekStart);
+  const habits = useStore((s) => s.habits);
+  const toggleHabitDay = useStore((s) => s.toggleHabitDay);
+  const updateHabit = useStore((s) => s.updateHabit);
+
+  const habit = habits.find((h) => h.id === habitId && !h.deletedAt);
+  const now = fromKey(todayKey());
+  const [cursor, setCursor] = useState({ y: now.getFullYear(), m: now.getMonth() });
+  const [selected, setSelected] = useState(todayKey());
+
+  const cells = useMemo(() => monthMatrix(cursor.y, cursor.m, weekStart), [cursor, weekStart]);
+  const dayLetters = useMemo(() => {
+    const names = allDayNames(lang, true);
+    return [...names.slice(weekStart), ...names.slice(0, weekStart)];
+  }, [lang, weekStart]);
+
+  if (!habit) return null;
+
+  const monthKeys = cells.filter((key) => fromKey(key).getMonth() === cursor.m);
+  const counted = monthKeys.filter((key) => key <= todayKey());
+  const rate = counted.length
+    ? Math.round((counted.filter((key) => (habit.log[key] ?? 0) > 0).length / counted.length) * 100)
+    : 0;
+
+  const shift = (delta: number) => {
+    const d = new Date(cursor.y, cursor.m + delta, 1);
+    setCursor({ y: d.getFullYear(), m: d.getMonth() });
+  };
+
+  const Prev = lang === 'ar' ? ChevronRight : ChevronLeft;
+  const Next = lang === 'ar' ? ChevronLeft : ChevronRight;
+
+  return (
+    <Modal open={!!habitId} onClose={onClose} width={460} className="habit-detail">
+      <header className="habit-detail-head">
+        <span className="habit-icon" style={{ ['--hc' as string]: habit.color }}>
+          <EntityIcon name={habit.icon} size={17} />
+        </span>
+        <div>
+          <h2>{habit.name}</h2>
+          <span className="habit-streak">
+            <Flame size={12} /> <strong>{habitStreak(habit)}</strong> {t('days')}
+          </span>
+        </div>
+        <div className="habit-month-nav">
+          <button className="icon-btn sm" onClick={() => shift(-1)} type="button" aria-label={t('prev')}>
+            <Prev size={14} />
+          </button>
+          <span>
+            {monthName(cursor.m, lang)} {cursor.y}
+          </span>
+          <button className="icon-btn sm" onClick={() => shift(1)} type="button" aria-label={t('next')}>
+            <Next size={14} />
+          </button>
+        </div>
+      </header>
+
+      <div className="habit-cal-letters">
+        {dayLetters.map((letter, i) => (
+          <span key={`${letter}-${i}`}>{letter}</span>
+        ))}
+      </div>
+      <div className="habit-cal">
+        {cells.map((key) => {
+          const day = fromKey(key);
+          const outside = day.getMonth() !== cursor.m;
+          const done = (habit.log[key] ?? 0) > 0;
+          return (
+            <button
+              key={key}
+              type="button"
+              className={cn(
+                'habit-cal-day',
+                outside && 'is-outside',
+                done && 'on',
+                key === todayKey() && 'is-today',
+                key === selected && 'is-selected',
+                key > todayKey() && 'is-future',
+              )}
+              style={{ ['--hc' as string]: habit.color }}
+              onClick={() => {
+                setSelected(key);
+                if (!outside && key <= todayKey()) toggleHabitDay(habit.id, key);
+              }}
+            >
+              {day.getDate()}
+              {done && <Check size={8} strokeWidth={4} className="habit-cal-check" />}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="habit-detail-foot">
+        <span className="meta-text">
+          {monthName(cursor.m, lang)} · {t('habitMonthShort', { n: rate })}
+        </span>
+      </div>
+
+      <label className="habit-detail-note">
+        <span>{t('noteForDay', { date: `${fromKey(selected).getDate()} ${monthName(fromKey(selected).getMonth(), lang)}` })}</span>
+        <textarea
+          rows={2}
+          value={habit.notes?.[selected] ?? ''}
+          placeholder={t('habitNotePlaceholder')}
+          onChange={(e) => updateHabit(habit.id, { notes: { ...(habit.notes ?? {}), [selected]: e.target.value } })}
+        />
+      </label>
+    </Modal>
+  );
+};

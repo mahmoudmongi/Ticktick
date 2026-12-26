@@ -37,3 +37,14 @@ test('weekly can target chosen weekdays', () => {
   // an empty list keeps the plain seven-day step
   assert.equal(nextOccurrence(task({ recurrence: 'weekly', repeatOn: [] })), '2027-01-01');
 });
+
+test('monthly repeats on the chosen day of the month', () => {
+  // due 2026-12-25, but the repeat is pinned to the 1st
+  assert.equal(nextOccurrence(task({ recurrence: 'monthly', repeatDay: 1 })), '2027-01-01');
+  assert.equal(
+    nextOccurrence(task({ due: '2027-01-31', recurrence: 'monthly', repeatDay: 31 })),
+    '2027-02-28',
+  );
+  // no repeatDay keeps the due date's day
+  assert.equal(nextOccurrence(task({ recurrence: 'monthly' })), '2027-01-25');
+});

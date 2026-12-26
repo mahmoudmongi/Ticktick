@@ -37,6 +37,8 @@ export interface Task extends Syncable {
   repeatUnit: RepeatUnit;
   /** weekly recurrence on these weekdays (0 = Sunday) */
   repeatOn?: number[];
+  /** monthly recurrence on this day of month (1-31, clamped to the month length) */
+  repeatDay?: number;
   /** minutes before due time; 0 = at the time, null = no reminder (legacy single value) */
   reminder: number | null;
   /** several reminders, minutes before due time */

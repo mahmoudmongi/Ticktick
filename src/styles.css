@@ -688,6 +688,11 @@ input, select, textarea { font: inherit; color: inherit; }
 }
 .habit-title { flex: 1; min-width: 0; }
 .habit-title h3 { margin: 0; font-size: 13.5px; }
+.habit-name {
+  display: block; background: none; border: 0; padding: 0; font-family: inherit;
+  font-size: 13.5px; font-weight: 700; color: var(--text); cursor: pointer; text-align: start;
+}
+.habit-name:hover { color: var(--accent); }
 .habit-target { font-size: 10.5px; color: var(--muted); }
 .habit-streak { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--warn); align-self: flex-start; background: color-mix(in srgb, var(--warn) 10%, transparent); padding: 2px 9px; border-radius: 99px; }
 .habit-streak strong { font-size: 13px; }
@@ -1423,3 +1428,40 @@ input, select, textarea { font: inherit; color: inherit; }
   font-size: 10px; cursor: pointer; line-height: 1;
 }
 .tl-check:hover { border-color: var(--ok); color: var(--ok); }
+
+/* ---------- monthly repeat ---------- */
+.repeat-day-input { width: 66px; padding: 3px 6px; font-size: 11.5px; }
+
+/* ---------- timeline drag ---------- */
+.tl-card { cursor: grab; }
+.tl-card:active { cursor: grabbing; }
+.timeline-col.is-drop { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+
+/* ---------- habit detail calendar ---------- */
+.habit-detail-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.habit-detail-head h2 { margin: 0; font-size: 15px; }
+.habit-month-nav { margin-inline-start: auto; display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-2); }
+.habit-cal-letters {
+  display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px;
+  font-size: 10.5px; color: var(--muted); text-align: center; margin-bottom: 5px;
+}
+.habit-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.habit-cal-day {
+  position: relative; aspect-ratio: 1; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--surface-2); color: var(--text-2); font-family: inherit; font-size: 11.5px;
+  cursor: pointer; display: grid; place-items: center;
+}
+.habit-cal-day:hover { border-color: var(--hc); }
+.habit-cal-day.on { background: var(--hc); border-color: var(--hc); color: #fff; font-weight: 700; }
+.habit-cal-day.is-outside { opacity: 0.35; }
+.habit-cal-day.is-future { opacity: 0.45; cursor: default; }
+.habit-cal-day.is-today { box-shadow: 0 0 0 1.5px var(--text-2); }
+.habit-cal-day.is-selected { outline: 2px solid var(--accent); outline-offset: 1px; }
+.habit-cal-check { position: absolute; bottom: 3px; inset-inline-end: 3px; opacity: 0.9; }
+.habit-detail-foot { margin: 9px 0 4px; font-size: 11.5px; color: var(--muted); }
+.habit-detail-note { display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; color: var(--muted); }
+.habit-detail-note textarea {
+  width: 100%; resize: vertical; background: var(--surface-2); border: 1px solid var(--line);
+  border-radius: 10px; padding: 7px 9px; font-family: inherit; font-size: 12px; color: var(--text);
+}
+.habit-detail-note textarea:focus { outline: none; border-color: var(--accent); }

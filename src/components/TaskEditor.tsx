@@ -21,7 +21,7 @@ import { INBOX, useStore, useT } from '../store';
 import type { Priority, Recurrence, RepeatUnit } from '../types';
 import { live } from '../lib/select';
 import { cn, PRIORITY_META, uid } from '../lib/utils';
-import { allDayNames, fmtDateLong, todayKey } from '../lib/date';
+import { allDayNames, fmtDateLong, fromKey, todayKey } from '../lib/date';
 import { REMINDER_CHOICES, reminderLabel as labelFor, taskReminders } from '../lib/reminders';
 import { withScheme } from '../lib/links';
 
@@ -256,6 +256,22 @@ export const TaskEditor = () => {
                   </option>
                 ))}
               </select>
+              {task.recurrence === 'monthly' && (
+                <div className="repeat-days">
+                  <span>{t('repeatDay')}</span>
+                  <input
+                    type="number"
+                    className="input repeat-day-input"
+                    min={1}
+                    max={31}
+                    value={task.repeatDay ?? fromKey(task.due ?? todayKey()).getDate()}
+                    onChange={(e) => {
+                      const value = Math.min(31, Math.max(1, Number(e.target.value) || 1));
+                      patch({ repeatDay: value });
+                    }}
+                  />
+                </div>
+              )}
               {task.recurrence === 'weekly' && (
                 <div className="repeat-days">
                   <span>{t('repeatOn')}</span>
