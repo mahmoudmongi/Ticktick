@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useStore, useT } from '../store';
 import { buildStats, pct } from '../lib/stats';
+import { buildKarma } from '../lib/karma';
 import { live } from '../lib/select';
 import { fmtDate, todayKey } from '../lib/date';
 
@@ -18,6 +19,8 @@ export const StatsView = () => {
   );
 
   const aliveProjects = useMemo(() => live(projects), [projects]);
+
+  const karma = useMemo(() => buildKarma(tasks, habits, sessions, todayKey()), [tasks, habits, sessions]);
 
   const bars = (map: Map<string, number>, max: number, tone: string) =>
     data.keys.map((k) => (
@@ -53,6 +56,33 @@ export const StatsView = () => {
           <strong>{data.habitRate}<small>%</small></strong>
         </div>
       </div>
+
+      <section className="stat-block karma">
+        <h3>{t('karmaTitle')}</h3>
+        <div className="karma-row">
+          <div className="karma-score">
+            <strong>{karma.total}</strong>
+            <span>{lang === 'ar' ? karma.level.ar : karma.level.en}</span>
+          </div>
+          <div className="karma-track">
+            <span style={{ width: `${karma.progress}%` }} />
+          </div>
+          <div className="karma-next">
+            {karma.next ? (
+              <>
+                {t('karmaNext')} <strong>{karma.next.min - karma.total}</strong>{' '}
+                {lang === 'ar' ? karma.next.ar : karma.next.en}
+              </>
+            ) : (
+              t('karmaMax')
+            )}
+          </div>
+        </div>
+        <p className="set-hint">
+          {t('karmaBreakdown', { tasks: karma.fromTasks, focus: karma.fromFocus, habits: karma.fromHabits })} ·{' '}
+          {t('karmaToday', { n: karma.today })}
+        </p>
+      </section>
 
       <section className="stat-block">
         <h3>{t('statCompletedChart')}</h3>

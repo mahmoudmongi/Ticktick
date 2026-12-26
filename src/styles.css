@@ -1481,3 +1481,10 @@ input, select, textarea { font: inherit; color: inherit; }
 .repeat-after { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
 .habit-plus { background: color-mix(in srgb, var(--hc, var(--accent)) 14%, transparent); color: var(--hc, var(--accent)); border-radius: 999px; }
 .habit-plus.on { background: var(--hc, var(--accent)); color: #fff; }
+.karma-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.karma-score { display: flex; flex-direction: column; min-width: 92px; }
+.karma-score strong { font-size: 26px; line-height: 1; font-variant-numeric: tabular-nums; }
+.karma-score span { font-size: 12px; color: var(--accent); font-weight: 600; }
+.karma-track { flex: 1; min-width: 120px; height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.karma-track span { display: block; height: 100%; background: var(--accent); border-radius: 999px; transition: width .4s ease; }
+.karma-next { font-size: 12px; color: var(--muted); }

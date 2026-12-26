@@ -119,8 +119,8 @@ export interface Settings {
   longBreak: number;
   rounds: number;
   sound: boolean;
-  sort: 'manual' | 'due' | 'priority' | 'created';
-  group: 'none' | 'priority' | 'project' | 'due';
+  sort: 'manual' | 'due' | 'priority' | 'created' | 'title';
+  group: 'none' | 'priority' | 'project' | 'due' | 'tag';
   accent: 'indigo' | 'blue' | 'teal' | 'rose' | 'amber';
   boardGroup: 'priority' | 'project';
   pushEnabled?: boolean;

@@ -10,8 +10,20 @@ import { cn, PRIORITY_META } from '../lib/utils';
 import { TaskRow } from './TaskRow';
 import { addDays, todayKey } from '../lib/date';
 
-const SORTS: Settings['sort'][] = ['manual', 'due', 'priority', 'created'];
-const GROUPS: Settings['group'][] = ['none', 'due', 'priority', 'project'];
+const SORT_LABELS = {
+  manual: 'sortManual',
+  due: 'sortDue',
+  priority: 'sortPriority',
+  title: 'sortTitle',
+  created: 'sortCreated',
+} as const;
+const GROUP_LABELS = {
+  none: 'groupNone',
+  due: 'groupDue',
+  priority: 'groupPriority',
+  project: 'groupProject',
+  tag: 'groupTag',
+} as const;
 const PRIORITIES: Priority[] = [3, 2, 1, 0];
 
 export const TaskListView = ({ view, query }: { view: View; query: string }) => {
@@ -47,8 +59,8 @@ export const TaskListView = ({ view, query }: { view: View; query: string }) => 
   }, [tasks, view, query, activeFilter]);
 
   const groups = useMemo(
-    () => groupTasks(filtered, view, useStore.getState().settings.lang, sort, group),
-    [filtered, view, sort, group],
+    () => groupTasks(filtered, view, useStore.getState().settings.lang, sort, group, projects),
+    [filtered, view, sort, group, projects],
   );
   const flat = useMemo(() => groups.flatMap((g) => g.tasks), [groups]);
   const [focusIdx, setFocusIdx] = useState(-1);
@@ -211,9 +223,9 @@ export const TaskListView = ({ view, query }: { view: View; query: string }) => 
             onChange={(e) => updateSettings({ sort: e.target.value as Settings['sort'] })}
             aria-label={t('filter')}
           >
-            {SORTS.map((s) => (
+            {(Object.keys(SORT_LABELS) as Settings['sort'][]).map((s) => (
               <option key={s} value={s}>
-                {t(s === 'manual' ? 'sortManual' : s === 'due' ? 'sortDue' : s === 'priority' ? 'sortPriority' : 'sortCreated')}
+                {t(SORT_LABELS[s])}
               </option>
             ))}
           </select>
@@ -223,17 +235,9 @@ export const TaskListView = ({ view, query }: { view: View; query: string }) => 
             onChange={(e) => updateSettings({ group: e.target.value as Settings['group'] })}
             aria-label={t('groupBy')}
           >
-            {GROUPS.map((g) => (
+            {(Object.keys(GROUP_LABELS) as Settings['group'][]).map((g) => (
               <option key={g} value={g}>
-                {t(
-                  g === 'none'
-                    ? 'groupNone'
-                    : g === 'due'
-                      ? 'groupDue'
-                      : g === 'priority'
-                        ? 'groupPriority'
-                        : 'groupProject',
-                )}
+                {t(GROUP_LABELS[g])}
               </option>
             ))}
           </select>

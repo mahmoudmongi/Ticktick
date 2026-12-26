@@ -77,7 +77,7 @@ export default function App() {
     const taskParam = params.get('task');
     if (taskParam) selectTask(taskParam);
     const v = params.get('view');
-    const smart = ['inbox', 'today', 'next7', 'all', 'completed', 'trash', 'calendar', 'board', 'matrix', 'focus', 'habits'];
+    const smart = ['inbox', 'today', 'next7', 'all', 'completed', 'trash', 'calendar', 'board', 'matrix', 'focus', 'habits', 'timeline', 'stats'];
     if (v && smart.includes(v)) setView({ type: 'smart', id: v as never });
     if (v === 'project' && params.get('project')) setView({ type: 'project', id: params.get('project')! });
     if (v === 'tag' && params.get('tag')) setView({ type: 'tag', id: params.get('tag')! });

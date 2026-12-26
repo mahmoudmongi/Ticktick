@@ -1,4 +1,4 @@
-import type { Habit, Settings, Task, View } from '../types';
+import type { Habit, Project, Settings, Task, View } from '../types';
 import { addDays, fromKey, relativeDay, startOfWeek, todayKey } from './date.ts';
 import { INBOX } from './constants.ts';
 
@@ -13,6 +13,7 @@ export const compareTasks = (sort: Settings['sort']) => (a: Task, b: Task) => {
     if (a.priority !== b.priority) return b.priority - a.priority;
   }
   if (sort === 'created') return b.createdAt - a.createdAt;
+  if (sort === 'title') return a.title.localeCompare(b.title, 'ar');
   if (sort === 'due' || sort === 'priority') {
     if (a.due !== b.due) return (a.due ?? '9999-12-31').localeCompare(b.due ?? '9999-12-31');
     if (a.time !== b.time) return (a.time ?? '99:99').localeCompare(b.time ?? '99:99');
@@ -49,6 +50,7 @@ export const groupTasks = (
   lang: 'ar' | 'en',
   sort: Settings['sort'],
   group: Settings['group'] = 'none',
+  projects: Project[] = [],
 ): Group[] => {
   const cmp = compareTasks(sort);
   const byId = (id: string, label: string, tone?: Group['tone']): Group => ({ id, label, tone, tasks: [] });
@@ -80,11 +82,24 @@ export const groupTasks = (
         .filter((g) => g.tasks.length > 0);
     }
     if (group === 'project') {
+      const names = new Map(projects.map((p) => [p.id, p.name]));
       const map = new Map<string, Task[]>();
       for (const task of tasks) map.set(task.projectId, [...(map.get(task.projectId) ?? []), task]);
       return [...map.entries()]
-        .map(([id, items]) => ({ id, label: id === 'inbox' ? (lang === 'ar' ? 'الوارد' : 'Inbox') : id, tasks: items.sort(cmp) }))
+        .map(([id, items]) => ({
+          id,
+          label: id === INBOX ? (lang === 'ar' ? 'الوارد' : 'Inbox') : names.get(id) ?? id,
+          tasks: items.sort(cmp),
+        }))
         .sort((a, b) => b.tasks.length - a.tasks.length);
+    }
+    if (group === 'tag') {
+      const tags = [...new Set(tasks.flatMap((task) => task.tags))].sort((a, b) => a.localeCompare(b, 'ar'));
+      const none = lang === 'ar' ? 'بلا وسم' : 'No tag';
+      return [
+        ...tags.map((tag) => ({ id: `tag:${tag}`, label: `#${tag}`, tasks: tasks.filter((x) => x.tags.includes(tag)).sort(cmp) })),
+        { id: 'tag:none', label: none, tone: 'muted' as const, tasks: tasks.filter((x) => !x.tags.length).sort(cmp) },
+      ].filter((g) => g.tasks.length > 0);
     }
     if (group === 'due') {
       const t0 = todayKey();

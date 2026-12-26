@@ -75,3 +75,25 @@ test('groups by project and sorts the biggest list first', () => {
     ],
   );
 });
+
+test('tasks can be sorted by title and grouped by tag', () => {
+  const projects = [{ id: 'p1', name: 'العمل' }] as never;
+  const tasks = [
+    { id: '1', title: 'ب', projectId: 'p1', tags: ['عمل'], due: null, time: null, priority: 0, createdAt: 1 },
+    { id: '2', title: 'أ', projectId: 'p1', tags: [], due: null, time: null, priority: 0, createdAt: 2 },
+  ] as never;
+  const view = { type: 'smart', id: 'all' } as never;
+
+  const sorted = groupTasks(tasks, view, 'ar', 'title', 'none', projects);
+  assert.deepEqual(sorted.flatMap((g) => g.tasks.map((x) => x.title)), ['أ', 'ب']);
+
+  const grouped = groupTasks(tasks, view, 'ar', 'manual', 'tag', projects);
+  assert.deepEqual(grouped.map((g) => g.label), ['#عمل', 'بلا وسم']);
+});
+
+test('grouping by list shows project names, not ids', () => {
+  const projects = [{ id: 'p1', name: 'العمل' }] as never;
+  const tasks = [{ id: '1', title: 'أ', projectId: 'p1', tags: [], due: null, time: null, priority: 0, createdAt: 1 }] as never;
+  const grouped = groupTasks(tasks, { type: 'smart', id: 'all' } as never, 'ar', 'manual', 'project', projects);
+  assert.deepEqual(grouped.map((g) => g.label), ['العمل']);
+});
