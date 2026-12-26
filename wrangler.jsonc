@@ -12,8 +12,8 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
-  // Filled in by scripts/ensure-kv.mjs during deploy; push stays off until then.
-  "kv_namespaces": [{ "binding": "PUSH", "id": "__PUSH_KV_ID__" }],
+  // ticktick-push namespace; scripts/ensure-kv.mjs re-resolves it if this id ever goes stale.
+  "kv_namespaces": [{ "binding": "PUSH", "id": "1a70e1826b614753be7931b0e3f83fce" }],
   "triggers": {
     "crons": ["* * * * *"]
   },
